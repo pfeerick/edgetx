@@ -591,6 +591,7 @@
 #define TR_STATUS_LED_COLORS_1         "Red"
 #define TR_STATUS_LED_COLORS_2         "Green"
 #define TR_STATUS_LED_COLORS_3         "Blue"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "סטטוס"
 #define TR_BLONBRIGHTNESS              "בהירות פעילה"
 #define TR_BLOFFBRIGHTNESS             "בהירות כבויה"

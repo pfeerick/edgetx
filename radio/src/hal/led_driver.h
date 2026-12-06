@@ -60,7 +60,7 @@
 #define STATUS_LED_BRIGHT_STEPS 10
 
 // Applies to whichever status LED is lit. Never switches it off: 0 is the
-// dimmest step, only ledOff() goes dark.
+// dimmest step, only ledOff() goes dark (as the Off colour choice does).
 void ledSetBrightness(uint8_t bright);
 
 #endif

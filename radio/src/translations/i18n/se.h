@@ -592,6 +592,7 @@
 #define TR_STATUS_LED_COLORS_1          "Röd"
 #define TR_STATUS_LED_COLORS_2          "Grön"
 #define TR_STATUS_LED_COLORS_3          "Blå"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                       "Status"
 #define TR_BLONBRIGHTNESS               "Ljusstyrka på"
 #define TR_BLOFFBRIGHTNESS              "Ljusstyrka av"

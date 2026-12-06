@@ -676,6 +676,12 @@ bool statusLedColorAvailable(int color)
   }
 }
 
+// ready and transmitting may also go dark, an error never does
+bool statusLedOffOrColorAvailable(int color)
+{
+  return color == STATUS_LED_COLOR_OFF || statusLedColorAvailable(color);
+}
+
 uint8_t statusLedPhaseColor(uint8_t phase)
 {
   // the stored choice, else the phase default, else whatever the radio has
@@ -692,7 +698,9 @@ uint8_t statusLedPhaseColor(uint8_t phase)
     default:                     color = g_eeGeneral.statusLedReady; row = 1; break;
   }
 
-  if (statusLedColorAvailable(color)) return color;
+  if (phase == STATUS_LED_PHASE_ERROR ? statusLedColorAvailable(color)
+                                     : statusLedOffOrColorAvailable(color))
+    return color;
   for (auto c : fallback[row])
     if (statusLedColorAvailable(c)) return c;
   return STATUS_LED_COLOR_RED;
@@ -721,6 +729,7 @@ void checkStatusLed()
     switch (color) {
       case STATUS_LED_COLOR_RED:   ledRed(); break;
       case STATUS_LED_COLOR_GREEN: ledGreen(); break;
+      case STATUS_LED_COLOR_OFF:   ledOff(); break;
       default:                     ledBlue(); break;
     }
   }

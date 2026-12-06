@@ -77,9 +77,9 @@ static inline void check_struct()
 #endif
 
 #if defined(STATUS_LED_PWM)
-  #define STATUS_LED_SIZE 4
+  #define STATUS_LED_SIZE 5
 #elif defined(STATUS_LED_SETTINGS)
-  #define STATUS_LED_SIZE 1
+  #define STATUS_LED_SIZE 2
 #else
   #define STATUS_LED_SIZE 0
 #endif

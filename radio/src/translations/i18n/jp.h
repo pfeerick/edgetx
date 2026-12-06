@@ -588,6 +588,7 @@
 #define TR_STATUS_LED_COLORS_1         "赤"
 #define TR_STATUS_LED_COLORS_2         "緑"
 #define TR_STATUS_LED_COLORS_3         "青"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "ステータス"
 #define TR_BLONBRIGHTNESS              "バックライトON"
 #define TR_BLOFFBRIGHTNESS             "バックライトOFF"

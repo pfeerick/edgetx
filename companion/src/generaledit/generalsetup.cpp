@@ -34,13 +34,15 @@ constexpr char FIM_TEMPLATESETUP[]  {"Template Setup"};
 constexpr char FIM_BACKLIGHTMODE[]  {"Backlight Mode"};
 constexpr char FIM_CONTROLSRC[]     {"Control Source"};
 
-static void populateStatusLedColorCB(QComboBox * cb, int available, unsigned int value)
+static void populateStatusLedColorCB(QComboBox * cb, int available, unsigned int value, bool allowOff)
 {
   cb->clear();
   cb->addItem(QObject::tr("Default"), GeneralSettings::STATUS_LED_COLOR_DEFAULT);
   if (available & 0b001) cb->addItem(QObject::tr("Red"), GeneralSettings::STATUS_LED_COLOR_RED);
   if (available & 0b010) cb->addItem(QObject::tr("Green"), GeneralSettings::STATUS_LED_COLOR_GREEN);
   if (available & 0b100) cb->addItem(QObject::tr("Blue"), GeneralSettings::STATUS_LED_COLOR_BLUE);
+  // an error always lights the LED, only ready and transmitting may go dark
+  if (allowOff) cb->addItem(QObject::tr("Off"), GeneralSettings::STATUS_LED_COLOR_OFF);
   // a colour this radio lacks shows as Default, which is what the radio does
   cb->setCurrentIndex(qMax(0, cb->findData(value)));
 }
@@ -96,9 +98,9 @@ ui(new Ui::GeneralSetup)
   // a colour per phase needs at least two colours to choose from
   int ledColors = Boards::getCapability(board, Board::StatusLedColors);
   if (qPopulationCount((quint32)ledColors) >= 2) {
-    populateStatusLedColorCB(ui->statusLedError_CB, ledColors, generalSettings.statusLedError);
-    populateStatusLedColorCB(ui->statusLedReady_CB, ledColors, generalSettings.statusLedReady);
-    populateStatusLedColorCB(ui->statusLedEmit_CB, ledColors, generalSettings.statusLedEmit);
+    populateStatusLedColorCB(ui->statusLedError_CB, ledColors, generalSettings.statusLedError, false);
+    populateStatusLedColorCB(ui->statusLedReady_CB, ledColors, generalSettings.statusLedReady, true);
+    populateStatusLedColorCB(ui->statusLedEmit_CB, ledColors, generalSettings.statusLedEmit, true);
   }
   else {
     ui->label_statusLedError->hide();

@@ -590,6 +590,7 @@
 #define TR_STATUS_LED_COLORS_1         "Червоний"
 #define TR_STATUS_LED_COLORS_2         "Зелений"
 #define TR_STATUS_LED_COLORS_3         "Синій"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Статус"
 #define TR_BLONBRIGHTNESS              "ON яскравість"
 #define TR_BLOFFBRIGHTNESS             "OFF яскравість"

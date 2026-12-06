@@ -591,6 +591,7 @@
 #define TR_STATUS_LED_COLORS_1         "Красный"
 #define TR_STATUS_LED_COLORS_2         "Зелёный"
 #define TR_STATUS_LED_COLORS_3         "Синий"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Статус"
 #define TR_BLONBRIGHTNESS              "Подсветка Вкл"
 #define TR_BLOFFBRIGHTNESS             "Подсветка Вык"

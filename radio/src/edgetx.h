@@ -352,6 +352,7 @@ void statusLedSetPhase(uint8_t phase);
 void statusLedInvalidate();
 uint8_t statusLedPhaseColor(uint8_t phase);
 bool statusLedColorAvailable(int color);
+bool statusLedOffOrColorAvailable(int color);
 #endif
 
 #include "maths.h"

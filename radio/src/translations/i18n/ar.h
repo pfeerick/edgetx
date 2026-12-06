@@ -596,6 +596,7 @@
 #define TR_STATUS_LED_COLORS_1         "أحمر"
 #define TR_STATUS_LED_COLORS_2         "أخضر"
 #define TR_STATUS_LED_COLORS_3         "أزرق"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "الحالة"
 #define TR_BLONBRIGHTNESS              "السطوع عند التشغيل"
 #define TR_BLOFFBRIGHTNESS             "السطوع عند الإطفاء"

@@ -593,6 +593,7 @@
 #define TR_STATUS_LED_COLORS_1         "Rød"
 #define TR_STATUS_LED_COLORS_2         "Grøn"
 #define TR_STATUS_LED_COLORS_3         "Blå"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Status"
 #define TR_BLONBRIGHTNESS              "TIL klarhed"
 #define TR_BLOFFBRIGHTNESS             "FRA klarhed"

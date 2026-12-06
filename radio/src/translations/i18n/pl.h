@@ -588,6 +588,7 @@
 #define TR_STATUS_LED_COLORS_1 "Czerwony"
 #define TR_STATUS_LED_COLORS_2 "Zielony"
 #define TR_STATUS_LED_COLORS_3 "Niebieski"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Status"
 #define TR_BLONBRIGHTNESS      "Jasnośc wł."
 #define TR_BLOFFBRIGHTNESS     "Jasność wył."

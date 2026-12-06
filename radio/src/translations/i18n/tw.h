@@ -586,6 +586,7 @@
 #define TR_STATUS_LED_COLORS_1         "紅色"
 #define TR_STATUS_LED_COLORS_2         "綠色"
 #define TR_STATUS_LED_COLORS_3         "藍色"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "狀態"
 #define TR_BLONBRIGHTNESS              "背光開"
 #define TR_BLOFFBRIGHTNESS             "背光關"

@@ -589,6 +589,7 @@
 #define TR_STATUS_LED_COLORS_1          "Rosso"
 #define TR_STATUS_LED_COLORS_2          "Verde"
 #define TR_STATUS_LED_COLORS_3          "Blu"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                       "Stato"
 #define TR_BLONBRIGHTNESS               "Luminosità ON"
 #define TR_BLOFFBRIGHTNESS              "Luminosità OFF"

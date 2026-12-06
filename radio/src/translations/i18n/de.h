@@ -590,6 +590,7 @@
 #define TR_STATUS_LED_COLORS_1         "Rot"
 #define TR_STATUS_LED_COLORS_2         "Grün"
 #define TR_STATUS_LED_COLORS_3         "Blau"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Status"
 #define TR_BLONBRIGHTNESS              "An-Helligkeit"
 #define TR_BLOFFBRIGHTNESS             "Aus-Helligkeit"

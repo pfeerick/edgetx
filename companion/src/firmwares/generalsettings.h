@@ -407,6 +407,7 @@ class GeneralSettings {
       STATUS_LED_COLOR_RED,
       STATUS_LED_COLOR_GREEN,
       STATUS_LED_COLOR_BLUE,
+      STATUS_LED_COLOR_OFF,
     };
 
     unsigned int statusLedError;

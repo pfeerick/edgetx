@@ -42,11 +42,15 @@ int8_t slider_5pos(coord_t y, int8_t value, event_t event, uint8_t attr, const c
 
 #if defined(STATUS_LED_COLORS)
 // stored value only changes when the user actually picks another colour
-static uint8_t editStatusLedColor(coord_t y, const char* title, uint8_t color, uint8_t attr, event_t event)
+static uint8_t editStatusLedColor(coord_t y, const char* title, uint8_t color,
+                                  uint8_t attr, event_t event, bool allowOff)
 {
   return editChoice(LCD_W - 2, y, title, STR_STATUS_LED_COLORS, color,
-                    STATUS_LED_COLOR_RED, STATUS_LED_COLOR_BLUE, attr | RIGHT,
-                    event, INDENT_WIDTH, statusLedColorAvailable);
+                    STATUS_LED_COLOR_RED,
+                    allowOff ? STATUS_LED_COLOR_OFF : STATUS_LED_COLOR_BLUE,
+                    attr | RIGHT, event, INDENT_WIDTH,
+                    allowOff ? statusLedOffOrColorAvailable
+                             : statusLedColorAvailable);
 }
 #endif
 
@@ -670,21 +674,21 @@ void menuRadioSetup(event_t event)
 
       case ITEM_RADIO_SETUP_STATUS_LED_ERROR: {
         uint8_t color = statusLedPhaseColor(STATUS_LED_PHASE_ERROR);
-        uint8_t value = editStatusLedColor(y, STR_STATUS_LED_ERROR, color, attr, event);
+        uint8_t value = editStatusLedColor(y, STR_STATUS_LED_ERROR, color, attr, event, false);
         if (value != color) g_eeGeneral.statusLedError = value;
         break;
       }
 
       case ITEM_RADIO_SETUP_STATUS_LED_READY: {
         uint8_t color = statusLedPhaseColor(STATUS_LED_PHASE_READY);
-        uint8_t value = editStatusLedColor(y, STR_STATUS_LED_READY, color, attr, event);
+        uint8_t value = editStatusLedColor(y, STR_STATUS_LED_READY, color, attr, event, true);
         if (value != color) g_eeGeneral.statusLedReady = value;
         break;
       }
 
       case ITEM_RADIO_SETUP_STATUS_LED_EMIT: {
         uint8_t color = statusLedPhaseColor(STATUS_LED_PHASE_EMIT);
-        uint8_t value = editStatusLedColor(y, STR_STATUS_LED_EMIT, color, attr, event);
+        uint8_t value = editStatusLedColor(y, STR_STATUS_LED_EMIT, color, attr, event, true);
         if (value != color) g_eeGeneral.statusLedEmit = value;
         break;
       }

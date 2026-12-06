@@ -588,6 +588,7 @@
 #define TR_STATUS_LED_COLORS_1         "Punainen"
 #define TR_STATUS_LED_COLORS_2         "Vihreä"
 #define TR_STATUS_LED_COLORS_3         "Sininen"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Status"
 #define TR_BLONBRIGHTNESS              "ON Brightness"
 #define TR_BLOFFBRIGHTNESS             "OFF Brightness"

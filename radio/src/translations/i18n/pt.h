@@ -588,6 +588,7 @@
 #define TR_STATUS_LED_COLORS_1         "Vermelho"
 #define TR_STATUS_LED_COLORS_2         "Verde"
 #define TR_STATUS_LED_COLORS_3         "Azul"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Estado"
 #define TR_BLONBRIGHTNESS              "Brilho LIGA"
 #define TR_BLOFFBRIGHTNESS             "Brilho DESL"

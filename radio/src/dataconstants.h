@@ -729,6 +729,7 @@ enum StatusLedColor {
   STATUS_LED_COLOR_RED,
   STATUS_LED_COLOR_GREEN,
   STATUS_LED_COLOR_BLUE,
+  STATUS_LED_COLOR_OFF,  // ready / transmitting only, errors stay lit
 };
 
 enum StatusLedPhase {

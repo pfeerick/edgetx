@@ -118,6 +118,7 @@ const struct YamlIdStr enum_StatusLedColor[] = {
   {  STATUS_LED_COLOR_RED, "LED_COLOR_RED"  },
   {  STATUS_LED_COLOR_GREEN, "LED_COLOR_GREEN"  },
   {  STATUS_LED_COLOR_BLUE, "LED_COLOR_BLUE"  },
+  {  STATUS_LED_COLOR_OFF, "LED_COLOR_OFF"  },
   {  0, NULL  }
 };
 const struct YamlIdStr enum_TimerModes[] = {
@@ -428,10 +429,10 @@ static const struct YamlNode struct_RadioData[] = {
   YAML_UNSIGNED( "invertLCD", 1 ),
   YAML_PADDING( 4 ),
   YAML_UNSIGNED( "pwrOffIfInactive", 8 ),
-  YAML_ENUM("statusLedError", 2, enum_StatusLedColor, NULL),
-  YAML_ENUM("statusLedReady", 2, enum_StatusLedColor, NULL),
-  YAML_ENUM("statusLedEmit", 2, enum_StatusLedColor, NULL),
-  YAML_PADDING( 2 ),
+  YAML_ENUM("statusLedError", 3, enum_StatusLedColor, NULL),
+  YAML_ENUM("statusLedReady", 3, enum_StatusLedColor, NULL),
+  YAML_ENUM("statusLedEmit", 3, enum_StatusLedColor, NULL),
+  YAML_PADDING( 7 ),
   YAML_END
 };
 static const struct YamlNode struct_unsigned_8[] = {

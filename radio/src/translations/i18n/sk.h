@@ -595,6 +595,7 @@
 #define TR_STATUS_LED_COLORS_1         "Červená"
 #define TR_STATUS_LED_COLORS_2         "Zelená"
 #define TR_STATUS_LED_COLORS_3         "Modrá"
+#define TR_STATUS_LED_COLORS_4         TR_OFF
 #define TR_STATUS                      "Stav"
 #define TR_BLONBRIGHTNESS              "Jas zapnutého LCD"
 #define TR_BLOFFBRIGHTNESS             "Jas vypnutého LCD"
