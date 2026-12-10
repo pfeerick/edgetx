@@ -229,6 +229,10 @@ FRESULT openFirmwareFile(unsigned int index)
 void getFileFirmwareVersion(VersionTag* tag)
 {
     memset(tag->flavour, 0, sizeof(tag->flavour));
+    tag->suffix = nullptr;
+
+    const fw_version_t* desc = getFirmwareVersionDesc((const uint8_t *)Block_buffer);
+    if (desc) tag->suffix = desc->suffix;
 
     const char * vers = getFirmwareVersion((const uint8_t *)Block_buffer);
     if (!vers || (vers[0] == 'n' && vers[1] == 'o')) { // "no version found"

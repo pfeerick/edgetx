@@ -31,7 +31,7 @@
   #if defined(VERSION_TAG)
     #define BOOTLOADER_TITLE_TEXT          " Bootloader - " VERSION_TAG
   #else
-    #define BOOTLOADER_TITLE_TEXT          " Bootl." VERSION_PREFIX VERSION VERSION_SUFFIX
+    #define BOOTLOADER_TITLE_TEXT          " Bootloader " VERSION_SUFFIX_NAME
   #endif
 #else
   #if defined(VERSION_TAG)
