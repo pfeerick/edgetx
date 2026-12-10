@@ -1,5 +1,3 @@
-#define DATE    "@DATE@"
-#define TIME    "@TIME@"
 #define VERSION "@VERSION@"
 #define VERSION_PREFIX "@VERSION_PREFIX@"
 #define VERSION_SUFFIX "@VERSION_SUFFIX@"
@@ -15,5 +13,6 @@
 #define VERSION_MAJOR     @VERSION_MAJOR@
 #define VERSION_MINOR     @VERSION_MINOR@
 #define VERSION_REVISION  @VERSION_REVISION@
-#define GIT_STR           "@GIT_STR@"
+// GIT_STR, DATE and TIME are in build_stamp.h, written at build time
+// (cmake/BuildStamp.cmake)
 #define BUILD_YEAR        "@BUILD_YEAR@"

@@ -22,6 +22,7 @@
 #include "definitions.h"
 #include "board.h"
 #include "fw_version.h"
+#include "build_stamp.h"
 
 #include <string.h>
 

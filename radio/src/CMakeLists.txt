@@ -103,6 +103,19 @@ string(REGEX REPLACE "^-" "" VERSION_SUFFIX_NAME "${VERSION_SUFFIX}")
 
 configure_file(stamp.h.in stamp.h @ONLY)
 
+# GIT_STR, DATE and TIME, rewritten at build time when the sources change
+set(BUILD_STAMP_H ${CMAKE_CURRENT_BINARY_DIR}/build_stamp.h)
+set(BUILD_STAMP_COMMAND ${CMAKE_COMMAND}
+  -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DOUTPUT=${BUILD_STAMP_H}
+  -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
+  -P ${PROJECT_SOURCE_DIR}/cmake/BuildStamp.cmake)
+execute_process(COMMAND ${BUILD_STAMP_COMMAND})
+add_custom_target(build_stamp
+  COMMAND ${BUILD_STAMP_COMMAND}
+  BYPRODUCTS ${BUILD_STAMP_H}
+  VERBATIM)
+set(RADIO_DEPENDENCIES ${RADIO_DEPENDENCIES} build_stamp)
+
 if(PCB STREQUAL X12S OR PCB STREQUAL X10)
   include(targets/horus/CMakeLists.txt)
 elseif(PCB STREQUAL PL18)
@@ -853,7 +866,7 @@ if(FIRMWARE_FORMAT_UF2)
     TARGET firmware POST_BUILD
     COMMAND ${PYTHON_EXECUTABLE} ${RADIO_DIRECTORY}/util/elf2uf2.py
         --reboot auto --device "${FLAVOUR}"
-        --version "edgetx-${VERSION_DISPLAY} (${GIT_STR})"
+        --version-symbol firmware_version
         -i firmware.elf firmware.uf2
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     VERBATIM

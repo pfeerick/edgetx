@@ -27,6 +27,7 @@
 #include "mainwindow.h"
 #include "os/sleep.h"
 #include "fw_version.h"
+#include "build_stamp.h"
 #include "theme_manager.h"
 
 #if defined(VERSION_TAG)

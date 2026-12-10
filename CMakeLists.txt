@@ -144,7 +144,7 @@ endif()
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake)
 include(GenericDefinitions)
 
-message(STATUS "EdgeTX ${VERSION_BASE} @ ${GIT_STR}")
+message(STATUS "EdgeTX ${VERSION_BASE} @ ${GIT_STR}${GIT_DIRTY}")
 
 if(NATIVE_BUILD AND NOT WASI)
   include(NativeTargets)
