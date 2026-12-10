@@ -80,6 +80,27 @@ set(RTOS_DIR ${THIRDPARTY_DIR}/FreeRTOS)
 set(FATFS_DIR ${THIRDPARTY_DIR}/FatFs)
 set(RADIO_BIN_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
+# Manufacturer builds are marked in the version string
+set(FACTORY_RELEASE_TAG "")
+foreach(_release FRSKY:frsky JUMPER:jumper RADIOMASTER:RM IFLIGHT:IF TBS:tbs IMRC:imrc BETAFPV:betafpv)
+  string(REPLACE ":" ";" _release "${_release}")
+  list(GET _release 0 _option)
+  list(GET _release 1 _tag)
+  if(${_option}_RELEASE)
+    set(FACTORY_RELEASE_TAG "-${_tag}")
+    break()
+  endif()
+endforeach()
+
+# The version as shown on the radio, e.g. "pre-3.1.0-PR1234", "v3.1.0" or
+# "v3.1.0-RM", see cmake/Version.cmake
+if(VERSION_TAG)
+  set(VERSION_DISPLAY "${VERSION_TAG}${FACTORY_RELEASE_TAG}")
+else()
+  set(VERSION_DISPLAY "${VERSION_PREFIX}${VERSION}${FACTORY_RELEASE_TAG}${VERSION_SUFFIX}")
+endif()
+string(REGEX REPLACE "^-" "" VERSION_SUFFIX_NAME "${VERSION_SUFFIX}")
+
 configure_file(stamp.h.in stamp.h @ONLY)
 
 if(PCB STREQUAL X12S OR PCB STREQUAL X10)
@@ -828,17 +849,11 @@ add_custom_command(
   )
 
 if(FIRMWARE_FORMAT_UF2)
-  if(VERSION_TAG)
-    set(UF2_VERSION_STRING "edgetx-${VERSION_TAG} (${GIT_STR})")
-  else()
-    set(UF2_VERSION_STRING "edgetx-${VERSION_PREFIX}${VERSION}${VERSION_SUFFIX} (${GIT_STR})")
-  endif()
-
   add_custom_command(
     TARGET firmware POST_BUILD
     COMMAND ${PYTHON_EXECUTABLE} ${RADIO_DIRECTORY}/util/elf2uf2.py
         --reboot auto --device "${FLAVOUR}"
-        --version "${UF2_VERSION_STRING}"
+        --version "edgetx-${VERSION_DISPLAY} (${GIT_STR})"
         -i firmware.elf firmware.uf2
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     VERBATIM

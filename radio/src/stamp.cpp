@@ -25,74 +25,50 @@
 
 #include <string.h>
 
-#define STR2(s) #s
-#define DEFNUMSTR(s)  STR2(s)
+// The strings below have a fixed size (see fw_version.h): a string that does
+// not fit is a compile error ("initializer-string ... is too long").
 
 #define TAB "\037\033"
 
-#if defined(FRSKY_RELEASE)
-#define FACTORY_RELEASE "-frsky"
-#elif defined(JUMPER_RELEASE)
-#define FACTORY_RELEASE "-jumper"
-#elif defined(RADIOMASTER_RELEASE)
-#define FACTORY_RELEASE "-RM"
-#elif defined(IFLIGHT_RELEASE)
-#define FACTORY_RELEASE "-IF"
-#elif defined(TBS_RELEASE)
-#define FACTORY_RELEASE "-tbs"
-#elif defined(IMRC_RELEASE)
-#define FACTORY_RELEASE "-imrc"
-#elif defined(BETAFPV_RELEASE)
-#define FACTORY_RELEASE "-betafpv"
-#endif
-
-// If factory release, append mfg tag to version
-#ifdef FACTORY_RELEASE
-#define WITH_FACTORY_RELEASE(base) base FACTORY_RELEASE
-#else
-#define WITH_FACTORY_RELEASE(base) base
-#endif
+// "edgetx-<flavour>-<version> (<git hash>)"
+#define FW_VERSION_TEXT "edgetx-" FLAVOUR "-" VERSION_DISPLAY " (" GIT_STR ")"
 
 #if defined(COLORLCD)
   const char fw_stamp[]     = "FW" TAB ": edgetx-" FLAVOUR;
-  #if defined(VERSION_TAG) // tagged release, possibly mfg build
-    const char vers_stamp[] = "VERS" TAB ": " WITH_FACTORY_RELEASE(VERSION_TAG) " \"" CODENAME "\"";
-  #elif defined(FACTORY_RELEASE) // mfg build of non-tagged release, show commit hash only
-    const char vers_stamp[]   = "VERS" TAB ": Factory firmware (" GIT_STR ")";
-  #else // any other build (e.g. self, cloud, PR, nightly) will have prefix/suffix
-    const char vers_stamp[] = "VERS" TAB ": " VERSION_PREFIX VERSION VERSION_SUFFIX " (" GIT_STR ")";
+  #if defined(VERSION_TAG)
+    const char vers_stamp[VERS_STAMP_SIZE] = "VERS" TAB ": " VERSION_DISPLAY " \"" CODENAME "\"";
+  #else
+    const char vers_stamp[VERS_STAMP_SIZE] = "VERS" TAB ": " VERSION_DISPLAY " (" GIT_STR ")";
   #endif
   const char date_stamp[]   = "DATE" TAB ": " DATE;
   const char time_stamp[]   = "TIME" TAB ": " TIME;
 #else // B&W / !COLOR_LCD
   #if defined(VERSION_TAG)
-    const char vers_stamp[] = "FW" TAB ": edgetx-" FLAVOUR "\036VERS" TAB ": " WITH_FACTORY_RELEASE(VERSION_TAG) "\036NAME" ": " CODENAME "\036DATE" TAB ": " DATE " " TIME;
-  #elif defined(FACTORY_RELEASE)
-    const char vers_stamp[] = "FW" TAB ": edgetx-" FLAVOUR "\036VERS" TAB ": Factory (" GIT_STR ")" "\036BUILT BY : EdgeTX" "\036DATE" TAB ": " DATE " " TIME;
+    const char vers_stamp[VERS_STAMP_SIZE] = "FW" TAB ": edgetx-" FLAVOUR "\036VERS" TAB ": " VERSION_DISPLAY "\036NAME" ": " CODENAME "\036DATE" TAB ": " DATE " " TIME;
   #else
-    const char vers_stamp[] = "FW" TAB ": edgetx-" FLAVOUR "\036VERS" TAB ": " VERSION_PREFIX VERSION VERSION_SUFFIX "\036GIT#" TAB ": " GIT_STR "\036DATE" TAB ": " DATE " " TIME;
+    const char vers_stamp[VERS_STAMP_SIZE] = "FW" TAB ": edgetx-" FLAVOUR "\036VERS" TAB ": " VERSION_DISPLAY "\036GIT#" TAB ": " GIT_STR "\036DATE" TAB ": " DATE " " TIME;
   #endif
 #endif
 
-/**
- * Retrieves the version of the bootloader or firmware
- * @return
- */
-#if defined(STM32) && !defined(SIMU)
-  #if defined(COLORLCD)
-    #if defined(VERSION_TAG)
-__SECTION_USED(".fwversiondata")   const char firmware_version[] = "edgetx-" FLAVOUR "-" WITH_FACTORY_RELEASE(VERSION_TAG) " (" GIT_STR ")";
-__SECTION_USED(".bootversiondata") const char boot_version[] =     "edgetx-" FLAVOUR "-" WITH_FACTORY_RELEASE(VERSION_TAG) " (" GIT_STR ")";
-    #else
-__SECTION_USED(".fwversiondata")   const char firmware_version[] = "edgetx-" FLAVOUR "-" VERSION_PREFIX WITH_FACTORY_RELEASE(VERSION) VERSION_SUFFIX " (" GIT_STR ")";
-__SECTION_USED(".bootversiondata") const char boot_version[] =     "edgetx-" FLAVOUR "-" VERSION_PREFIX WITH_FACTORY_RELEASE(VERSION) VERSION_SUFFIX " (" GIT_STR ")";
-    #endif
-  #else // B&W / !COLOR_LCD
-  /* 128x64 does not have enough real estate to display more than basic VERSION */
-__SECTION_USED(".fwversiondata")   const char firmware_version[] = "edgetx-" FLAVOUR "-" VERSION_PREFIX WITH_FACTORY_RELEASE(VERSION) " (" GIT_STR ")";
-__SECTION_USED(".bootversiondata") const char boot_version[] =     "edgetx-" FLAVOUR "-" VERSION_PREFIX WITH_FACTORY_RELEASE(VERSION) " (" GIT_STR ")";
-  #endif
+#if defined(BOOT)
+  #define FW_VERSION_SYMBOL  boot_version
+  #define FW_VERSION_SECTION ".bootversiondata"
+#else
+  #define FW_VERSION_SYMBOL  firmware_version
+  #define FW_VERSION_SECTION ".fwversiondata"
+#endif
 
+__SECTION_USED(FW_VERSION_SECTION) const fw_version_t FW_VERSION_SYMBOL = {
+  FW_VERSION_TEXT,
+  FW_VERSION_MAGIC,
+  FW_VERSION_STRUCT_VERSION,
+  VERSION_MAJOR,
+  VERSION_MINOR,
+  VERSION_REVISION,
+  VERSION_SUFFIX_NAME,
+};
+
+#if defined(STM32) && !defined(SIMU)
 /**
  * Tries to find EdgeTX or OpenTX version in the first 1024 byte of either firmware/bootloader (the one not running) or the buffer
  * @param buffer If non-null find the firmware version in the buffer instead
@@ -114,5 +90,32 @@ const char * getFirmwareVersion(const uint8_t* buffer)
     }
   }
   return nullptr;
+}
+
+const fw_version_t * getFirmwareVersionDesc(const uint8_t* buffer)
+{
+  const char* text = getFirmwareVersion(buffer);
+  if (!text || ((uintptr_t)text & 3) != 0) return nullptr;
+
+  auto desc = (const fw_version_t*)text;
+  if (desc->magic != FW_VERSION_MAGIC ||
+      desc->struct_version < FW_VERSION_STRUCT_VERSION)
+    return nullptr;
+
+  return desc;
+}
+
+const char * splitFirmwareVersion(const char* text, char* flavour, size_t size)
+{
+  text += sizeof("edgetx-") - 1;
+
+  size_t len = 0;
+  while (text[len] && text[len] != '-') {
+    if (len < size - 1) flavour[len] = text[len];
+    len++;
+  }
+  flavour[len < size - 1 ? len : size - 1] = '\0';
+
+  return text[len] == '-' ? text + len + 1 : text + len;
 }
 #endif

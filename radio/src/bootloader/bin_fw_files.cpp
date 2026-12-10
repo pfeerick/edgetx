@@ -229,6 +229,7 @@ FRESULT openFirmwareFile(unsigned int index)
 void getFileFirmwareVersion(VersionTag* tag)
 {
     memset(tag->flavour, 0, sizeof(tag->flavour));
+
     const char * vers = getFirmwareVersion((const uint8_t *)Block_buffer);
     if (!vers || (vers[0] == 'n' && vers[1] == 'o')) { // "no version found"
       memcpy(tag->flavour, "unknown", sizeof("unknown"));
@@ -238,17 +239,7 @@ void getFileFirmwareVersion(VersionTag* tag)
     }
 
     tag->fork = vers;
-    
-    // skip 'edgetx-' / 'opentx-'
-    vers += sizeof("edgetx-") - 1;
-
-    char* fl = tag->flavour;
-    while(*vers != '-')
-        *(fl++) = *(vers++);
-    tag->flavour[sizeof(tag->flavour)-1] = 0;
-
-    // skip '-'
-    tag->version = ++vers;
+    tag->version = splitFirmwareVersion(vers, tag->flavour, sizeof(tag->flavour));
 }
 
 FRESULT readFirmwareFile()

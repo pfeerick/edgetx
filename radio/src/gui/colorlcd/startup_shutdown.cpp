@@ -26,19 +26,17 @@
 #include "inactivity_timer.h"
 #include "mainwindow.h"
 #include "os/sleep.h"
-#include "stamp.h"
+#include "fw_version.h"
 #include "theme_manager.h"
-
-constexpr const char* strip_leading_hyphen(const char* str) {
-    return (str[0] == '-') ? str + 1 : str;
-}
 
 #if defined(VERSION_TAG)
 const std::string ver_str = "" VERSION_TAG;
 const std::string nam_str = "" CODENAME;
 #else
+// suffix from the fixed-size version descriptor, so that it does not change
+// the size of the firmware
 const std::string ver_str = "" VERSION_PREFIX VERSION;
-const std::string nam_str = strip_leading_hyphen("" VERSION_SUFFIX);
+const std::string nam_str = firmware_version.suffix;
 const std::string git_str = "(" GIT_STR ")";
 #endif
 

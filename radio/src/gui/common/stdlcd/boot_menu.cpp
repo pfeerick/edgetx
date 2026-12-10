@@ -29,6 +29,8 @@
 #include "bootloader/boot.h"
 #include "bootloader/firmware_files.h"
 
+const char bootloader_title[BOOTLOADER_TITLE_SIZE] = BOOTLOADER_TITLE_TEXT;
+
 void bootloaderInitScreen()
 {
   lcdInit();

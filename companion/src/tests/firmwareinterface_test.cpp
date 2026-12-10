@@ -87,6 +87,85 @@ TEST(FirmwareInterface, parseBootloaderInfo)
       bootloaderImage("edgetx-\x01\x02-x", QByteArray()), flavour, version));
 }
 
+// fw_version_t (radio/src/fw_version.h): the version string padded to 72
+// bytes, then magic, struct version, major/minor/revision and suffix[16]
+static QByteArray versionDescriptor(const QByteArray &text,
+                                    const QByteArray &suffix)
+{
+  const auto padded = [](QByteArray s, int size) {
+    s.resize(size, '\0');
+    return s;
+  };
+  QByteArray desc = padded(text, 72);
+  desc.append("ETXV");
+  desc.append(QByteArray("\x01\x03\x01\x00", 4));
+
+  desc.append(padded(suffix, 16));
+  return desc;
+}
+
+TEST(FirmwareInterface, parseBootloaderVersionDescriptor)
+{
+  QString flavour, version;
+
+  const QByteArray desc = versionDescriptor(
+      "edgetx-tx16s-pre-3.1.0-PR1234 (abcdef12)", "PR1234");
+  ASSERT_EQ(desc.size(), 96);
+
+  EXPECT_TRUE(FirmwareInterface::parseBootloaderInfo(
+      bootloaderImage(desc, QByteArray()), flavour, version));
+  EXPECT_EQ(flavour, "tx16s");
+  EXPECT_EQ(version, "pre-3.1.0-PR1234 (abcdef12)");
+
+  EXPECT_TRUE(FirmwareInterface::parseBootloaderInfo(
+      bootloaderImage(desc, "tx16s"), flavour, version));
+  EXPECT_EQ(flavour, "tx16s");
+  EXPECT_EQ(version, "pre-3.1.0-PR1234 (abcdef12)");
+}
+
+TEST(FirmwareInterface, fixedSizeVersionStamps)
+{
+  // version descriptor at the start of .text, then the labelled stamps,
+  // NUL padded to a fixed size (radio/src/stamp.cpp)
+  const auto padded = [](QByteArray s, int size) {
+    s.resize(size, '\0');
+    return s;
+  };
+
+  QByteArray colour(0x200, '\x5a');
+  colour.append(versionDescriptor("edgetx-tx16s-pre-3.1.0-main (abcdef12)", "main"));
+  colour.append(QByteArray(0x100, '\x5a'));
+  colour.append("FW\037\033: edgetx-tx16s");
+  colour.append('\0');
+  colour.append(padded("VERS\037\033: pre-3.1.0-main (abcdef12)", 64));
+  colour.append("DATE\037\033: 2026-12-10");
+  colour.append('\0');
+  colour.append("TIME\037\033: 12:34:56");
+  colour.append('\0');
+  colour.append(QByteArray(0x100, '\x5a'));
+
+  FirmwareInterface fwColour(colour);
+  EXPECT_TRUE(fwColour.isValid());
+  EXPECT_EQ(fwColour.getFlavour(), "tx16s");
+  EXPECT_EQ(fwColour.getVersion(), "pre-3.1.0-main (abcdef12)");
+  EXPECT_EQ(fwColour.getDate(), "2026-12-10");
+  EXPECT_EQ(fwColour.getTime(), "12:34:56");
+
+  QByteArray bw(0x200, '\x5a');
+  bw.append(versionDescriptor("edgetx-x7-pre-3.1.0-PR1234 (abcdef12)", "PR1234"));
+  bw.append(QByteArray(0x100, '\x5a'));
+  bw.append(padded("FW\037\033: edgetx-x7\036VERS\037\033: pre-3.1.0-PR1234"
+                   "\036GIT#\037\033: abcdef12"
+                   "\036DATE\037\033: 2026-12-10 12:34:56",
+                   120));
+  bw.append(QByteArray(0x100, '\x5a'));
+
+  FirmwareInterface fwBw(bw);
+  EXPECT_TRUE(fwBw.isValid());
+  EXPECT_EQ(fwBw.getFlavour(), "x7");
+  EXPECT_EQ(fwBw.getVersion(), "pre-3.1.0-PR1234");
+}
+
 TEST(FirmwareInterface, encodeUF2RoundTrip)
 {
   constexpr uint32_t blAddr = 0x08000000;

@@ -32,6 +32,8 @@
 
 #include <lvgl/lvgl.h>
 
+const char bootloader_title[BOOTLOADER_TITLE_SIZE] = BOOTLOADER_TITLE_TEXT;
+
 #define BL_GREEN      COLOR2FLAGS(RGB(73, 219, 62))
 #define BL_RED        COLOR2FLAGS(RGB(229, 32, 30))
 #define BL_BACKGROUND COLOR_BLACK

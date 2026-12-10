@@ -29,17 +29,23 @@
 
 #if LCD_W < 212
   #if defined(VERSION_TAG)
-    #define BOOTLOADER_TITLE               " Bootloader - " VERSION_TAG
+    #define BOOTLOADER_TITLE_TEXT          " Bootloader - " VERSION_TAG
   #else
-    #define BOOTLOADER_TITLE               " Bootl." VERSION_PREFIX VERSION VERSION_SUFFIX
+    #define BOOTLOADER_TITLE_TEXT          " Bootl." VERSION_PREFIX VERSION VERSION_SUFFIX
   #endif
 #else
   #if defined(VERSION_TAG)
-    #define BOOTLOADER_TITLE               " EdgeTX Bootloader - " VERSION_TAG
+    #define BOOTLOADER_TITLE_TEXT          " EdgeTX Bootloader - " VERSION_TAG
   #else
-    #define BOOTLOADER_TITLE               " EdgeTX Bootloader - " VERSION_PREFIX VERSION VERSION_SUFFIX
+    #define BOOTLOADER_TITLE_TEXT          " EdgeTX Bootloader - " VERSION_PREFIX VERSION VERSION_SUFFIX
   #endif
 #endif
+
+// Fixed size, so that the version suffix does not change the bootloader
+// layout (defined in the boot_menu.cpp files, where LCD_W is known)
+#define BOOTLOADER_TITLE_SIZE          48
+extern const char bootloader_title[BOOTLOADER_TITLE_SIZE];
+#define BOOTLOADER_TITLE               bootloader_title
 
 #define DISPLAY_CHAR_WIDTH             (LCD_COLS+4)
 
