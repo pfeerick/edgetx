@@ -36,23 +36,8 @@ fi
 COMMON_OPTIONS+=" -DCMAKE_BUILD_TYPE=Release -DCMAKE_MESSAGE_LOG_LEVEL=WARNING ${CMAKE_NO_AUTHOR_WARNINGS}"
 COMMON_OPTIONS+=" -DEdgeTX_SUPERBUILD:BOOL=0 -DNATIVE_BUILD:BOOL=1"
 
-# Generate EDGETX_VERSION_SUFFIX if not already set
-if [[ -z ${EDGETX_VERSION_SUFFIX} ]]; then
-  gh_type=$(echo "$GITHUB_REF" | awk -F / '{print $2}') #heads|tags|pull
-  if [[ $gh_type = "tags" ]]; then
-    # tags: refs/tags/<tag_name>
-    gh_tag=${GITHUB_REF##*/}
-    export EDGETX_VERSION_TAG=$gh_tag
-  elif [[ $gh_type = "pull" ]]; then
-    # pull: refs/pull/<pr_number>/merge
-    gh_pull_number=PR$(echo "$GITHUB_REF" | awk -F / '{print $3}')
-    export EDGETX_VERSION_SUFFIX=$gh_pull_number
-  elif [[ $gh_type = "heads" ]]; then
-    # heads: refs/heads/<branch_name>
-    gh_branch=${GITHUB_REF##*/}
-    export EDGETX_VERSION_SUFFIX=$gh_branch
-  fi
-fi
+# The version tag/suffix comes from EDGETX_VERSION_TAG, EDGETX_VERSION_SUFFIX or
+# GITHUB_REF, and is worked out by CMake (cmake/Version.cmake)
 
 determine_max_jobs
 

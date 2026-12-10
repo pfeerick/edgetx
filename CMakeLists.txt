@@ -14,23 +14,10 @@ if(MINGW OR WIN32)
   set(CMAKE_OBJECT_PATH_MAX 200)
 endif()
 
-if(DEFINED ENV{EDGETX_VERSION_TAG})
-  set(VERSION_TAG "$ENV{EDGETX_VERSION_TAG}")
-else()
-  if(DEFINED ENV{EDGETX_VERSION_PREFIX})
-    set(VERSION_PREFIX "$ENV{EDGETX_VERSION_PREFIX}-")
-  else()
-    set(VERSION_PREFIX "pre-") # Default prefix for when not tagged
-  endif()
-  if(DEFINED ENV{EDGETX_VERSION_SUFFIX})
-    set(VERSION_SUFFIX "-$ENV{EDGETX_VERSION_SUFFIX}")
-  else()
-    set(VERSION_SUFFIX "-selfbuild") # Default suffix for when not in automated build environments
-  endif()
-endif()
-
 set(VERSION_FAMILY ${VERSION_MAJOR}.${VERSION_MINOR})
 set(VERSION ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION})
+
+include(Version)
 
 # rs-dfu release for Companion and the flash targets (also read by CI)
 set(RS_DFU_VERSION "v0.7.3")
@@ -157,11 +144,7 @@ endif()
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake)
 include(GenericDefinitions)
 
-if (VERSION_TAG)
-  message(STATUS "EdgeTX ${VERSION_TAG} @ ${GIT_STR}")
-else()
-  message(STATUS "EdgeTX ${VERSION_PREFIX}${VERSION}${VERSION_SUFFIX} @ ${GIT_STR}")
-endif()
+message(STATUS "EdgeTX ${VERSION_BASE} @ ${GIT_STR}")
 
 if(NATIVE_BUILD AND NOT WASI)
   include(NativeTargets)
