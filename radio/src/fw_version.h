@@ -75,11 +75,11 @@ extern const fw_version_t boot_version;
 extern const fw_version_t firmware_version;
 #endif
 
-#if defined(STM32)
 /**
  * Tries to find the EdgeTX or OpenTX version string in the first 1024 bytes
  * of either firmware/bootloader (the one not running) or the buffer
  * @param buffer If non-null find the firmware version in the buffer instead
+ *               (in the simulator, nullptr gives the running image's)
  */
 const char * getFirmwareVersion(const uint8_t* buffer = nullptr);
 
@@ -97,4 +97,15 @@ const fw_version_t * getFirmwareVersionDesc(const uint8_t* buffer = nullptr);
  * after it, "<version> (<git hash>)".
  */
 const char * splitFirmwareVersion(const char* text, char* flavour, size_t size);
-#endif
+
+/**
+ * Short version for 128 px wide screens, without the git hash, in buf[size]:
+ * "<flavour>-<suffix>" ("x7-PR1234"), or "<flavour>-<version>" for releases
+ * and images without a version descriptor (suffix nullptr or empty, e.g.
+ * "x7-v3.1.0", "x7-pre-2.11.0"). version is "<version> (<git hash>)", as
+ * returned by splitFirmwareVersion(); flavour may be nullptr.
+ */
+const char * formatShortFirmwareVersion(char* buf, size_t size,
+                                        const char* flavour,
+                                        const char* version,
+                                        const char* suffix);

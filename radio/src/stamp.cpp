@@ -69,7 +69,6 @@ __SECTION_USED(FW_VERSION_SECTION) const fw_version_t FW_VERSION_SYMBOL = {
   VERSION_SUFFIX_NAME,
 };
 
-#if defined(STM32) && !defined(SIMU)
 /**
  * Tries to find EdgeTX or OpenTX version in the first 1024 byte of either firmware/bootloader (the one not running) or the buffer
  * @param buffer If non-null find the firmware version in the buffer instead
@@ -77,10 +76,14 @@ __SECTION_USED(FW_VERSION_SECTION) const fw_version_t FW_VERSION_SYMBOL = {
 const char * getFirmwareVersion(const uint8_t* buffer)
 {
   if(buffer == nullptr) {
-#if defined(BOOT) && !defined(FIRMWARE_QSPI)
+#if defined(STM32) && !defined(SIMU)
+  #if defined(BOOT) && !defined(FIRMWARE_QSPI)
     buffer = (const uint8_t *)(FIRMWARE_ADDRESS + BOOTLOADER_SIZE);
-#else
+  #else
     buffer = (const uint8_t *)FIRMWARE_ADDRESS;
+  #endif
+#else
+    return FW_VERSION_SYMBOL.text;
 #endif
   }
 
@@ -119,4 +122,27 @@ const char * splitFirmwareVersion(const char* text, char* flavour, size_t size)
 
   return text[len] == '-' ? text + len + 1 : text + len;
 }
-#endif
+
+const char * formatShortFirmwareVersion(char* buf, size_t size,
+                                        const char* flavour,
+                                        const char* version,
+                                        const char* suffix)
+{
+  char* p = buf;
+  char* const end = buf + size - 1;
+  auto append = [&](const char* s, size_t n) {
+    while (n-- && *s && p < end) *p++ = *s++;
+  };
+
+  if (flavour && *flavour) {
+    append(flavour, size);
+    append("-", 1);
+  }
+  if (suffix && *suffix) {
+    append(suffix, size);
+  } else {
+    append(version, strcspn(version, " "));
+  }
+  *p = '\0';
+  return buf;
+}

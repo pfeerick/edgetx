@@ -54,33 +54,6 @@ void bootloaderDrawFilename(const char *str, uint8_t line, bool selected)
   lcdDrawSizedText(INDENT_WIDTH, (line + 2) * FH, str, DISPLAY_CHAR_WIDTH, selected ? INVERS : 0);
 }
 
-#if LCD_W < 212
-// Short version for 128 px wide screens, without the git hash:
-// "<flavour>-<suffix>" ("x7-PR1234"), or "<flavour>-<version>" for releases
-// and images without a version descriptor ("x7-v3.1.0", "x7-pre-2.11.0")
-static const char* shortVersion(char* buf, size_t size, const char* flavour,
-                                const char* version, const char* suffix)
-{
-  char* p = buf;
-  char* const end = buf + size - 1;
-  auto append = [&](const char* s, size_t n) {
-    while (n-- && *s && p < end) *p++ = *s++;
-  };
-
-  if (flavour && *flavour) {
-    append(flavour, size);
-    append("-", 1);
-  }
-  if (suffix && *suffix) {
-    append(suffix, size);
-  } else {
-    append(version, strcspn(version, " "));
-  }
-  *p = '\0';
-  return buf;
-}
-#endif
-
 bool checkFirmwareFlavor(const char * flavour)
 {
   if (strncmp(flavour,FLAVOUR, sizeof(FLAVOUR) - 1) != 0)
@@ -113,8 +86,8 @@ void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
       const fw_version_t* desc = getFirmwareVersionDesc();
       char flavour[sizeof(VersionTag::flavour)];
       const char* version = splitFirmwareVersion(vers, flavour, sizeof(flavour));
-      vers = shortVersion(buf, sizeof(buf), flavour, version,
-                          desc ? desc->suffix : nullptr);
+      vers = formatShortFirmwareVersion(buf, sizeof(buf), flavour, version,
+                                        desc ? desc->suffix : nullptr);
     }
 #endif
     if (vers) lcdDrawCenteredText(7 * FH, vers);
@@ -149,7 +122,9 @@ void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
 #if LCD_W < 212
       char buf[DISPLAY_CHAR_WIDTH + 1];
       if (tag.suffix || strcmp(tag.flavour, "unknown") != 0)
-        bootloaderDrawMsg(shortVersion(buf, sizeof(buf), tag.flavour, tag.version, tag.suffix), 0, false);
+        bootloaderDrawMsg(formatShortFirmwareVersion(buf, sizeof(buf), tag.flavour,
+                                                     tag.version, tag.suffix),
+                          0, false);
       else
         bootloaderDrawMsg(tag.version, 0, false);
 #else
