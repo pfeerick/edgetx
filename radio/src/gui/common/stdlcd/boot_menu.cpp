@@ -54,17 +54,14 @@ void bootloaderDrawFilename(const char *str, uint8_t line, bool selected)
   lcdDrawSizedText(INDENT_WIDTH, (line + 2) * FH, str, DISPLAY_CHAR_WIDTH, selected ? INVERS : 0);
 }
 
+// flavour is VersionTag::flavour, NUL-terminated: comparing the NUL too
+// matches FLAVOUR exactly. memcmp() is linked anyway, strncmp() is not.
+static_assert(sizeof(FLAVOUR) <= sizeof(VersionTag::flavour),
+              "FLAVOUR does not fit in VersionTag::flavour");
+
 bool checkFirmwareFlavor(const char * flavour)
 {
-  if (strncmp(flavour,FLAVOUR, sizeof(FLAVOUR) - 1) != 0)
-    return false;
-
-  char * tmp = (char *) flavour;
-  while (*tmp != 0) tmp++;
-  if ((tmp - flavour) != (sizeof(FLAVOUR) - 1))
-    return false;
-
-  return true;
+  return memcmp(flavour, FLAVOUR, sizeof(FLAVOUR)) == 0;
 }
 
 void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
