@@ -32,6 +32,11 @@
 // string "edgetx-<flavour>-<version> (<git hash>)", which older bootloaders
 // and Companion find by searching for "edgetx-". The fields after it are
 // only those that cannot be read from the string (splitFirmwareVersion()).
+//
+// B&W bootloaders have only the string, unpadded (FW_VERSION_PLAIN): their
+// 32K slot has no room to spare, nothing reads the fields of a bootloader's
+// descriptor, and the firmware ELF pads the bootloader to BOOTLOADER_SIZE,
+// so its length moves nothing. Colour bootloaders keep the descriptor.
 #define FW_VERSION_MAGIC          0x56585445u  // "ETXV"
 #define FW_VERSION_STRUCT_VERSION 1
 
@@ -69,7 +74,10 @@ extern const char vers_stamp[VERS_STAMP_SIZE];
 #endif
 
 // Version of the running image
-#if defined(BOOT)
+#if defined(BOOT) && !defined(COLORLCD)
+#define FW_VERSION_PLAIN
+extern const char boot_version[];
+#elif defined(BOOT)
 extern const fw_version_t boot_version;
 #else
 extern const fw_version_t firmware_version;
@@ -102,10 +110,10 @@ const char * splitFirmwareVersion(const char* text, char* flavour, size_t size);
  * Short version for 128 px wide screens, without the git hash, in buf[size]:
  * "<flavour>-<suffix>" ("x7-PR1234"), or "<flavour>-<version>" for releases
  * and images without a version descriptor (suffix nullptr or empty, e.g.
- * "x7-v3.1.0", "x7-pre-2.11.0"). version is "<version> (<git hash>)", as
- * returned by splitFirmwareVersion(); flavour may be nullptr.
+ * "x7-v3.1.0", "x7-pre-2.11.0"). text is the version string
+ * "edgetx-<flavour>-<version> (<git hash>)" (or "opentx-..."), as returned
+ * by getFirmwareVersion().
  */
 const char * formatShortFirmwareVersion(char* buf, size_t size,
-                                        const char* flavour,
-                                        const char* version,
+                                        const char* text,
                                         const char* suffix);

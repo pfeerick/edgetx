@@ -59,6 +59,10 @@
   #define FW_VERSION_SECTION ".fwversiondata"
 #endif
 
+#if defined(FW_VERSION_PLAIN)
+__SECTION_USED(FW_VERSION_SECTION) const char FW_VERSION_SYMBOL[] = FW_VERSION_TEXT;
+  #define FW_VERSION_SYMBOL_TEXT FW_VERSION_SYMBOL
+#else
 __SECTION_USED(FW_VERSION_SECTION) const fw_version_t FW_VERSION_SYMBOL = {
   FW_VERSION_TEXT,
   FW_VERSION_MAGIC,
@@ -68,6 +72,8 @@ __SECTION_USED(FW_VERSION_SECTION) const fw_version_t FW_VERSION_SYMBOL = {
   VERSION_REVISION,
   VERSION_SUFFIX_NAME,
 };
+  #define FW_VERSION_SYMBOL_TEXT FW_VERSION_SYMBOL.text
+#endif
 
 /**
  * Tries to find EdgeTX or OpenTX version in the first 1024 byte of either firmware/bootloader (the one not running) or the buffer
@@ -83,7 +89,7 @@ const char * getFirmwareVersion(const uint8_t* buffer)
     buffer = (const uint8_t *)FIRMWARE_ADDRESS;
   #endif
 #else
-    return FW_VERSION_SYMBOL.text;
+    return FW_VERSION_SYMBOL_TEXT;
 #endif
   }
 
@@ -124,24 +130,24 @@ const char * splitFirmwareVersion(const char* text, char* flavour, size_t size)
 }
 
 const char * formatShortFirmwareVersion(char* buf, size_t size,
-                                        const char* flavour,
-                                        const char* version,
+                                        const char* text,
                                         const char* suffix)
 {
+  // Copy "<flavour>-<version>" up to the space before the git hash. With a
+  // suffix, carry on from the suffix after "<flavour>-" instead (a suffix has
+  // no spaces). Kept small: B&W bootloaders have a 32K slot.
   char* p = buf;
   char* const end = buf + size - 1;
-  auto append = [&](const char* s, size_t n) {
-    while (n-- && *s && p < end) *p++ = *s++;
-  };
+  bool flavourDone = false;
 
-  if (flavour && *flavour) {
-    append(flavour, size);
-    append("-", 1);
-  }
-  if (suffix && *suffix) {
-    append(suffix, size);
-  } else {
-    append(version, strcspn(version, " "));
+  text += sizeof("edgetx-") - 1;
+  while (p < end && *text && *text != ' ') {
+    const char c = *text++;
+    *p++ = c;
+    if (c == '-' && !flavourDone) {
+      flavourDone = true;
+      if (suffix && *suffix) text = suffix;
+    }
   }
   *p = '\0';
   return buf;

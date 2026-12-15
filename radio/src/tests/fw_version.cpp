@@ -164,27 +164,43 @@ TEST(FwVersion, formatShortFirmwareVersion)
 {
   char buf[25];
 
-  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf), "commando8",
-                                          "pre-3.1.0-PR1234 (abcdef12)", "PR1234"),
+  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf),
+                                          "edgetx-commando8-pre-3.1.0-PR1234 (abcdef12)", "PR1234"),
                "commando8-PR1234");
 
+  // a suffix with a '-' in it ("refactor-fw-")
+  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf),
+                                          "edgetx-x7-pre-3.1.0-refactor-fw- (abcdef12)", "refactor-fw-"),
+               "x7-refactor-fw-");
+
   // release: no suffix
-  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf), "x7",
-                                          "v3.1.0 (abcdef12)", ""),
+  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf),
+                                          "edgetx-x7-v3.1.0 (abcdef12)", ""),
                "x7-v3.1.0");
 
-  // older image without a descriptor
-  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf), "x7",
-                                          "pre-2.11.0 (abcdef12)", nullptr),
+  // older images without a descriptor
+  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf),
+                                          "edgetx-x7-pre-2.11.0 (abcdef12)", nullptr),
                "x7-pre-2.11.0");
+  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf),
+                                          "opentx-x9d+-2.3.15", nullptr),
+               "x9d+-2.3.15");
 
-  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf), nullptr,
-                                          "pre-2.11.0 (abcdef12)", nullptr),
-               "pre-2.11.0");
+  // no version after the flavour
+  EXPECT_STREQ(formatShortFirmwareVersion(buf, sizeof(buf), "edgetx-x7", "PR1234"),
+               "x7");
 
   // truncated to the buffer
   char small[8];
-  EXPECT_STREQ(formatShortFirmwareVersion(small, sizeof(small), "commando8",
-                                          "pre-3.1.0-PR1234 (abcdef12)", "PR1234"),
+  EXPECT_STREQ(formatShortFirmwareVersion(small, sizeof(small),
+                                          "edgetx-commando8-pre-3.1.0-PR1234 (abcdef12)", "PR1234"),
                "command");
+  char tiny[11];
+  EXPECT_STREQ(formatShortFirmwareVersion(tiny, sizeof(tiny),
+                                          "edgetx-x7-pre-3.1.0-PR1234 (abcdef12)", "PR1234"),
+               "x7-PR1234");
+  char tinier[6];
+  EXPECT_STREQ(formatShortFirmwareVersion(tinier, sizeof(tinier),
+                                          "edgetx-x7-pre-3.1.0-PR1234 (abcdef12)", "PR1234"),
+               "x7-PR");
 }

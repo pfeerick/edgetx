@@ -84,9 +84,7 @@ void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
     char buf[DISPLAY_CHAR_WIDTH + 1];
     if (vers) {
       const fw_version_t* desc = getFirmwareVersionDesc();
-      char flavour[sizeof(VersionTag::flavour)];
-      const char* version = splitFirmwareVersion(vers, flavour, sizeof(flavour));
-      vers = formatShortFirmwareVersion(buf, sizeof(buf), flavour, version,
+      vers = formatShortFirmwareVersion(buf, sizeof(buf), vers,
                                         desc ? desc->suffix : nullptr);
     }
 #endif
@@ -121,12 +119,10 @@ void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
 #endif
 #if LCD_W < 212
       char buf[DISPLAY_CHAR_WIDTH + 1];
-      if (tag.suffix || strcmp(tag.flavour, "unknown") != 0)
-        bootloaderDrawMsg(formatShortFirmwareVersion(buf, sizeof(buf), tag.flavour,
-                                                     tag.version, tag.suffix),
-                          0, false);
-      else
-        bootloaderDrawMsg(tag.version, 0, false);
+      bootloaderDrawMsg(tag.fork ? formatShortFirmwareVersion(buf, sizeof(buf),
+                                                              tag.fork, tag.suffix)
+                                 : tag.version,
+                        0, false);
 #else
       bootloaderDrawMsg(tag.version, 0, false);
 #endif
