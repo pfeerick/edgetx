@@ -29,6 +29,8 @@
 #include "bootloader/boot.h"
 #include "bootloader/firmware_files.h"
 
+const char bootloader_title[BOOTLOADER_TITLE_SIZE] = BOOTLOADER_TITLE_TEXT;
+
 void bootloaderInitScreen()
 {
   lcdInit();
@@ -52,17 +54,14 @@ void bootloaderDrawFilename(const char *str, uint8_t line, bool selected)
   lcdDrawSizedText(INDENT_WIDTH, (line + 2) * FH, str, DISPLAY_CHAR_WIDTH, selected ? INVERS : 0);
 }
 
+// flavour is VersionTag::flavour, NUL-terminated: comparing the NUL too
+// matches FLAVOUR exactly. memcmp() is linked anyway, strncmp() is not.
+static_assert(sizeof(FLAVOUR) <= sizeof(VersionTag::flavour),
+              "FLAVOUR does not fit in VersionTag::flavour");
+
 bool checkFirmwareFlavor(const char * flavour)
 {
-  if (strncmp(flavour,FLAVOUR, sizeof(FLAVOUR) - 1) != 0)
-    return false;
-
-  char * tmp = (char *) flavour;
-  while (*tmp != 0) tmp++;
-  if ((tmp - flavour) != (sizeof(FLAVOUR) - 1))
-    return false;
-
-  return true;
+  return memcmp(flavour, FLAVOUR, sizeof(FLAVOUR)) == 0;
 }
 
 void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
@@ -79,11 +78,14 @@ void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
 
     const char * vers = getFirmwareVersion();
 #if LCD_W < 212
-    // Remove "edgetx-" from string
-    if (strncmp(vers, "edgetx-", 7) == 0)
-      vers += 7;
+    char buf[DISPLAY_CHAR_WIDTH + 1];
+    if (vers) {
+      const fw_version_t* desc = getFirmwareVersionDesc();
+      vers = formatShortFirmwareVersion(buf, sizeof(buf), vers,
+                                        desc ? desc->suffix : nullptr);
+    }
 #endif
-    lcdDrawCenteredText(7 * FH, vers);
+    if (vers) lcdDrawCenteredText(7 * FH, vers);
     lcdInvertLine(7);
   }
   else if (st == ST_USB) {
@@ -112,7 +114,15 @@ void bootloaderDrawScreen(BootloaderState st, int opt, const char *str)
 #else
       flavorCheck = checkFirmwareFlavor(tag.flavour);
 #endif
+#if LCD_W < 212
+      char buf[DISPLAY_CHAR_WIDTH + 1];
+      bootloaderDrawMsg(tag.fork ? formatShortFirmwareVersion(buf, sizeof(buf),
+                                                              tag.fork, tag.suffix)
+                                 : tag.version,
+                        0, false);
+#else
       bootloaderDrawMsg(tag.version, 0, false);
+#endif
       if (flavorCheck)
         bootloaderDrawMsg(TR_BL_HOLD_ENTER_TO_START, 2, false);
       else

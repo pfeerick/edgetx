@@ -27,6 +27,9 @@ struct VersionTag
     char        full_version[44];
     const char* version;
     const char* fork;
+    // version suffix ("main", "PR1234", "" for releases) from the version
+    // descriptor (fw_version.h), nullptr for older images without one
+    const char* suffix;
 };
 
 // Ensure flavour can hold FLAVOUR defined in target cmakefile

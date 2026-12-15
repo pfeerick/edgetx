@@ -42,23 +42,8 @@ if [[ -n "${CMAKE_PREFIX_PATH:-}" ]]; then
   COMMON_OPTIONS="${COMMON_OPTIONS} -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}"
 fi
 
-# Generate EDGETX_VERSION_SUFFIX if not already set
-if [[ -z ${EDGETX_VERSION_SUFFIX} ]]; then
-  gh_type=$(echo "$GITHUB_REF" | awk -F / '{print $2}') #heads|tags|pull
-  if [[ $gh_type = "tags" ]]; then
-    # tags: refs/tags/<tag_name>
-    gh_tag=${GITHUB_REF##*/}
-    export EDGETX_VERSION_TAG=$gh_tag
-  elif [[ $gh_type = "pull" ]]; then
-    # pull: refs/pull/<pr_number>/merge
-    gh_pull_number=PR$(echo "$GITHUB_REF" | awk -F / '{print $3}')
-    export EDGETX_VERSION_SUFFIX=$gh_pull_number
-  elif [[ $gh_type = "heads" ]]; then
-    # heads: refs/heads/<branch_name>
-    gh_branch=${GITHUB_REF##*/}
-    export EDGETX_VERSION_SUFFIX=$gh_branch
-  fi
-fi
+# The version tag/suffix comes from EDGETX_VERSION_TAG, EDGETX_VERSION_SUFFIX or
+# GITHUB_REF, and is worked out by CMake (cmake/Version.cmake)
 
 # Scratch space under build/ - other build trees there are left alone
 BUILD_ROOT=$(reset_scratch_build_dir ci-companion) || exit 1

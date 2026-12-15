@@ -55,4 +55,5 @@ add_executable(gtests-radio EXCLUDE_FROM_ALL
 target_compile_options(gtests-radio PRIVATE ${SIMU_SRC_OPTIONS})
 
 target_link_libraries(gtests-radio gtests-radio-lib)
+add_dependencies(gtests-radio build_stamp)
 message(STATUS "Added optional gtests target")
