@@ -8,6 +8,7 @@
   !include "MUI2.nsh"
   !include "nsDialogs.nsh"
   !include "LogicLib.nsh"
+  !include "x64.nsh"
   !include "@NSIS_TARGETS_DIR@\FileAssociation.nsh"
   !include "@NSIS_TARGETS_DIR@\FileFunc.nsh"
   !include "@NSIS_TARGETS_DIR@\WordFunc.nsh"
@@ -16,7 +17,7 @@
 
   ;Name and file
   Name "@PROJECT_NAME@ Companion @VERSION_FAMILY@"
-  OutFile "companion-windows-@VERSION@.exe"
+  OutFile "companion-windows-@NSIS_ARCH_TAG@@VERSION@.exe"
 
   ;Default installation folder
   InstallDir "$PROGRAMFILES64\@PROJECT_NAME@\Companion @VERSION_FAMILY@"
@@ -103,9 +104,21 @@
   !insertmacro MUI_LANGUAGE "French"
 
 ;--------------------------------
+;Architecture check
+
+Function .onInit
+  !if "@MSVC_ARCH@" == "arm64"
+    ${IfNot} ${IsNativeARM64}
+      MessageBox MB_ICONSTOP "This installer is for Windows on Arm (arm64). Please use the x64 installer on this computer." /SD IDOK
+      Abort
+    ${EndIf}
+  !endif
+FunctionEnd
+
+;--------------------------------
 ;Installer Sections
 
-; Visual C++ Redistributable (x64) is a required dependency
+; Visual C++ Redistributable (@MSVC_ARCH@) is a required dependency
 ;
 
 !macro GetInstalledVCVersionCall _RESULT
@@ -118,7 +131,7 @@
     !define GetInstalledVCVersion `!insertmacro GetInstalledVCVersionCall`
 
     Function GetInstalledVCVersion
-      ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Version"
+      ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\@MSVC_ARCH@" "Version"
       StrCpy $R1 "$R0" 1 # get first character
       ${If} $R1 == "v"
         StrCpy $R1 "$R0" "" 1 # strip off v prefix

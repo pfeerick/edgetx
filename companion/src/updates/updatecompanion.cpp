@@ -34,6 +34,12 @@
   #define OS_FILEPATTERN           "edgetx-cpn-macos"
   #define OS_INSTALLER_EXTN        "*.dmg"
   #define OS_INSTALL_QUESTION      QCoreApplication::translate("UpdateCompanion", "Would you like to open the disk image to install the new version of Companion?")
+#elif defined(_M_ARM64)
+  #define OS_SUPPORTED_INSTALLER
+  // must not start with the x64 pattern, which matches by prefix
+  #define OS_FILEPATTERN           "edgetx-cpn-win-arm64"
+  #define OS_INSTALLER_EXTN        "*.exe"
+  #define OS_INSTALL_QUESTION      QCoreApplication::translate("UpdateCompanion", "Would you like to launch the Companion installer?")
 #elif defined(_WIN64)
   #define OS_SUPPORTED_INSTALLER
   #define OS_FILEPATTERN           "edgetx-cpn-win64"

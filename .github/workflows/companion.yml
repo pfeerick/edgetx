@@ -149,13 +149,29 @@ jobs:
           os: 'macos'
           qt-arch: 'clang_64'
 
-  build-win64:
-    name: Windows Companion
-    runs-on: windows-latest
+  build-windows:
+    # x64 keeps the original job and artifact names, as for Linux
+    name: Windows Companion${{ matrix.name-suffix }}
+    runs-on: ${{ matrix.runs-on }}
     needs: modules
     if: |
       (inputs.target == 'all' || inputs.target == 'windows' || inputs.target == '') &&
       (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'ci: skip-cpn-win'))
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runs-on: windows-latest
+            os: win64
+            qt-arch: win64_msvc2022_64
+            name-suffix: ''
+          # Not win64-arm64: the updater in released x64 versions picks any
+          # asset whose name starts with edgetx-cpn-win64
+          - runs-on: windows-11-arm
+            os: win-arm64
+            qt-arch: win64_msvc2022_arm64
+            name-suffix: ' (arm64)'
 
     env:
       CMAKE_GENERATOR: 'Ninja'
@@ -182,5 +198,5 @@ jobs:
       - name: Setup and Build
         uses: ./.github/actions/build_companion
         with:
-          os: 'win64'
-          qt-arch: 'win64_msvc2022_64'
+          os: ${{ matrix.os }}
+          qt-arch: ${{ matrix.qt-arch }}

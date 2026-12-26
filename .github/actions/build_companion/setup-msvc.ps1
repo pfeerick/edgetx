@@ -3,7 +3,7 @@
 # variables to GitHub Actions, avoiding clobbering existing ones.
 
 param(
-    [string]$Arch = "x64"
+    [string]$Arch = $(if ($env:RUNNER_ARCH -eq "ARM64") { "arm64" } else { "x64" })
 )
 
 # Find VS installation
@@ -31,7 +31,7 @@ cmd /c "`"$vcvars`" $Arch && set" | ForEach-Object {
 # of PATH, so a standalone LLVM preinstalled on the runner would be found first.
 # The MSVC STL refuses clang versions older than the one it was released with
 # (error STL1000), so the bundled clang is the one guaranteed to match.
-$vsLlvm = Join-Path $vsPath "VC\Tools\Llvm\x64\bin"
+$vsLlvm = Join-Path $vsPath "VC\Tools\Llvm\$Arch\bin"
 if (Test-Path (Join-Path $vsLlvm "clang++.exe")) {
     $env:PATH = "$vsLlvm;$env:PATH"
     Write-Host "Using Visual Studio clang from: $vsLlvm"

@@ -18,6 +18,11 @@ set(WAMR_BUILD_SIMD 0)
 set(WAMR_BUILD_EXCE_HANDLING 1)
 set(WAMR_DISABLE_HW_BOUND_CHECK 1)
 
+if(WIN32 AND CMAKE_SYSTEM_PROCESSOR STREQUAL "ARM64")
+  # WAMR only recognises the lower case spelling and falls back to X86_64
+  set(WAMR_BUILD_TARGET "AARCH64")
+endif()
+
 FetchContent_Declare(
   wamr
   GIT_REPOSITORY https://github.com/bytecodealliance/wasm-micro-runtime
@@ -31,17 +36,26 @@ FetchContent_GetProperties(wamr)
 if(NOT wamr_POPULATED)
   FetchContent_Populate(wamr)
 
-  # Local fixes for WAMR 2.4.4 win_file.c:
+  # Local fixes for WAMR 2.4.4 on Windows (the first two are in win_file.c):
   #  - backslash-comments: trailing backslashes in comments that clang treats
   #    as line continuations, causing compile errors.
   #  - handle-filepath-drive: paths were rebuilt without the drive letter, so
   #    any WASI preopen (e.g. the SD card folder) not on the process's current
   #    drive was unreachable.
-  # Each patch is skipped if a previous configure already applied it to the
-  # cached source.
-  foreach(_wamr_patch_name
+  #  - arm64: assemble the AArch64 invokeNative with clang rather than MASM,
+  #    and pass native call arguments the way the Arm calling convention does
+  #    (8 integer and 8 floating point registers, counted separately). Only
+  #    applied on Windows arm64.
+  set(_wamr_patches
       wamr-fix-win-backslash-comments.patch
       wamr-fix-win-handle-filepath-drive.patch)
+  if(WIN32 AND WAMR_BUILD_TARGET STREQUAL "AARCH64")
+    list(APPEND _wamr_patches wamr-fix-win-arm64.patch)
+  endif()
+
+  # Each patch is skipped if a previous configure already applied it to the
+  # cached source.
+  foreach(_wamr_patch_name ${_wamr_patches})
     set(_wamr_patch "${CMAKE_CURRENT_LIST_DIR}/${_wamr_patch_name}")
     execute_process(
       COMMAND git apply --reverse --check "${_wamr_patch}"

@@ -1,0 +1,48 @@
+diff --git a/build-scripts/runtime_lib.cmake b/build-scripts/runtime_lib.cmake
+index f7639f6..04e70b7 100644
+--- a/build-scripts/runtime_lib.cmake
++++ b/build-scripts/runtime_lib.cmake
+@@ -188,7 +188,7 @@ file (GLOB header
+ )
+ LIST (APPEND RUNTIME_LIB_HEADER_LIST ${header})
+ 
+-if (WAMR_BUILD_PLATFORM STREQUAL "windows")
++if (WAMR_BUILD_PLATFORM STREQUAL "windows" AND NOT WAMR_BUILD_TARGET MATCHES "AARCH64.*")
+     enable_language (ASM_MASM)
+ else()
+     enable_language (ASM)
+diff --git a/core/iwasm/common/arch/invokeNative_aarch64.s b/core/iwasm/common/arch/invokeNative_aarch64.s
+index f48a429..7219ac7 100644
+--- a/core/iwasm/common/arch/invokeNative_aarch64.s
++++ b/core/iwasm/common/arch/invokeNative_aarch64.s
+@@ -6,7 +6,6 @@
+         .align  2
+ #ifndef BH_PLATFORM_DARWIN
+         .globl invokeNative
+-        .type  invokeNative, function
+ invokeNative:
+ #else
+         .globl _invokeNative
+diff --git a/core/iwasm/common/wasm_runtime_common.c b/core/iwasm/common/wasm_runtime_common.c
+index 943b46f..7a4a107 100644
+--- a/core/iwasm/common/wasm_runtime_common.c
++++ b/core/iwasm/common/wasm_runtime_common.c
+@@ -5868,7 +5868,7 @@ static V128FuncPtr invokeNative_V128 = (V128FuncPtr)(uintptr_t)invokeNative;
+ #endif
+ /* NOLINTEND */
+ 
+-#if defined(_WIN32) || defined(_WIN32_)
++#if (defined(_WIN32) || defined(_WIN32_)) && !defined(BUILD_TARGET_AARCH64)
+ #define MAX_REG_FLOATS 4
+ #define MAX_REG_INTS 4
+ #else /* else of defined(_WIN32) || defined(_WIN32_) */
+@@ -5923,7 +5923,8 @@ wasm_runtime_invoke_native(WASMExecEnv *exec_env, void *func_ptr,
+ #define fps ints
+ #endif /* end of BUILD_TARGET_RISCV64_LP64 */
+ 
+-#if defined(_WIN32) || defined(_WIN32_) || defined(BUILD_TARGET_RISCV64_LP64)
++#if ((defined(_WIN32) || defined(_WIN32_)) && !defined(BUILD_TARGET_AARCH64)) \
++    || defined(BUILD_TARGET_RISCV64_LP64)
+     /* important difference in calling conventions */
+ #define n_fps n_ints
+ #else

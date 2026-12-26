@@ -2,7 +2,8 @@
 # setup-sdl.sh
 # Provisions SDL for Companion builds.
 #
-#   Windows: upstream SDL2 MSVC development binaries.
+#   Windows: upstream SDL2 MSVC development binaries on x64. Upstream has none
+#            for arm64, so SDL2 is built from source there (needs MSVC set up).
 #   macOS:   sdl2-compat + SDL3 built from source.
 #   Linux:   provided by the Docker container.
 #
@@ -25,19 +26,19 @@ download_release() {
     gh release download "${tag}" --repo "${repo}" --pattern "${asset}" --output "${out}" --clobber
 }
 
+TAR=tar
+
 build_cmake_project() {
     local name="$1" repo="$2" tag="$3" asset="$4" srcdir="$5"
     shift 5
 
-    echo "Building ${name} (universal, macOS ${MACOS_DEPLOYMENT_TARGET}+)..."
+    echo "Building ${name}..."
     download_release "${repo}" "${tag}" "${asset}" "${RUNNER_TEMP}/${name}.tar.gz"
     mkdir -p "${RUNNER_TEMP}/src"
-    tar -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}/src"
+    "${TAR}" -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}/src"
 
     cmake -S "${RUNNER_TEMP}/src/${srcdir}" -B "${RUNNER_TEMP}/build-${name}" \
         -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
-        -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOS_DEPLOYMENT_TARGET}" \
         -DCMAKE_INSTALL_PREFIX="${SDL_ROOT}" \
         -DCMAKE_PREFIX_PATH="${SDL_ROOT}" \
         "$@"
@@ -47,14 +48,40 @@ build_cmake_project() {
 
 case "$RUNNER_OS" in
     Windows)
+        # Windows' bsdtar reads .zip (Git Bash's GNU tar doesn't, and Git for Windows dropped unzip)
+        # and accepts drive letters in archive paths
+        TAR=/c/Windows/System32/tar.exe
+
+        if [[ "${RUNNER_ARCH}" == "ARM64" ]]; then
+            SDL_ROOT="${RUNNER_TEMP}/sdl"
+            STAMP="${SDL_ROOT}/.stamp-${SDL2_VERSION}"
+
+            if [[ -f "${STAMP}" ]]; then
+                echo "Reusing cached SDL build in ${SDL_ROOT}"
+            else
+                rm -rf "${SDL_ROOT}"
+                # SDL's build expects cl on Windows, not clang's GNU-style driver.
+                # MSVC 17.14+ calls helpers from the C runtime for the Interlocked
+                # functions on arm64, but SDL links without it: inline them, as SDL's
+                # own build does in versions after 2.32.8
+                CC=cl CXX=cl CFLAGS=-forceInterlockedFunctions- build_cmake_project "SDL2" \
+                    libsdl-org/SDL "release-${SDL2_VERSION}" "SDL2-${SDL2_VERSION}.tar.gz" \
+                    "SDL2-${SDL2_VERSION}" \
+                    -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF
+                touch "${STAMP}"
+            fi
+
+            echo "SDL2_ROOT=${SDL_ROOT}" >> "${GITHUB_ENV}"
+            exit 0
+        fi
+
         ARCHIVE="SDL2-devel-${SDL2_VERSION}-VC.zip"
         DEST="${RUNNER_TEMP}/SDL2"
 
         echo "Downloading SDL2 ${SDL2_VERSION} (Windows/MSVC)..."
         download_release libsdl-org/SDL "release-${SDL2_VERSION}" "${ARCHIVE}" "${RUNNER_TEMP}/${ARCHIVE}"
-        # Windows' bsdtar reads .zip (Git Bash's GNU tar doesn't, and Git for Windows dropped unzip)
         mkdir -p "${DEST}"
-        /c/Windows/System32/tar.exe -xf "${RUNNER_TEMP}/${ARCHIVE}" -C "${DEST}"
+        "${TAR}" -xf "${RUNNER_TEMP}/${ARCHIVE}" -C "${DEST}"
 
         SDL2_ROOT="${DEST}/SDL2-${SDL2_VERSION}"
         echo "SDL2_ROOT=${SDL2_ROOT}" >> "${GITHUB_ENV}"
@@ -72,15 +99,20 @@ case "$RUNNER_OS" in
         else
             rm -rf "${SDL_ROOT}"
 
+            OSX_OPTIONS=(
+                -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+                -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOS_DEPLOYMENT_TARGET}"
+            )
+
             # SDL3 first - sdl2-compat needs its headers and CMake package to configure
             build_cmake_project "SDL3" \
                 libsdl-org/SDL "release-${SDL3_VERSION}" "SDL3-${SDL3_VERSION}.tar.gz" \
-                "SDL3-${SDL3_VERSION}" \
+                "SDL3-${SDL3_VERSION}" "${OSX_OPTIONS[@]}" \
                 -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
 
             build_cmake_project "sdl2-compat" \
                 libsdl-org/sdl2-compat "release-${SDL2_COMPAT_VERSION}" "sdl2-compat-${SDL2_COMPAT_VERSION}.tar.gz" \
-                "sdl2-compat-${SDL2_COMPAT_VERSION}" \
+                "sdl2-compat-${SDL2_COMPAT_VERSION}" "${OSX_OPTIONS[@]}" \
                 -DSDL2COMPAT_STATIC=OFF -DSDL2COMPAT_TESTS=OFF
 
             touch "${STAMP}"

@@ -16,6 +16,9 @@ endif()
 
 if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
   set(WASI_SDK_ARCH "x86_64")
+elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows" AND CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "ARM64")
+  # There is no Windows arm64 release, Windows runs the x86_64 one emulated
+  set(WASI_SDK_ARCH "x86_64")
 elseif(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
   set(WASI_SDK_ARCH "arm64")
 else()

@@ -38,14 +38,20 @@ runs:
         cache: true
         cache-key-prefix: 'install-qt-action-${{ inputs.qt-arch }}'
 
-    # macOS builds SDL from source (see setup-sdl.sh) - cache it so only the first
-    # run per version pays for it
+    # Before SDL, which is compiled with it on Windows arm64
+    - name: Setup MSVC
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: ${{ github.action_path }}/setup-msvc.ps1
+
+    # macOS and Windows arm64 build SDL from source (see setup-sdl.sh) - cache it
+    # so only the first run per version pays for it
     - name: Cache SDL build
-      if: runner.os == 'macOS'
+      if: runner.os == 'macOS' || (runner.os == 'Windows' && runner.arch == 'ARM64')
       uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/sdl
-        key: sdl-${{ runner.os }}-${{ inputs.sdl3-version }}-${{ inputs.sdl2-compat-version }}-${{ inputs.macos-deployment-target }}
+        key: sdl-${{ runner.os }}-${{ runner.os == 'macOS' && format('{0}-{1}-{2}', inputs.sdl3-version, inputs.sdl2-compat-version, inputs.macos-deployment-target) || format('{0}-{1}', runner.arch, inputs.sdl2-version) }}
 
     - name: Setup SDL
       if: runner.os != 'Linux'
@@ -62,11 +68,6 @@ runs:
 
     - name: Fetch build dependencies
       uses: ./.github/actions/fetch_deps
-
-    - name: Setup MSVC
-      if: runner.os == 'Windows'
-      shell: pwsh
-      run: ${{ github.action_path }}/setup-msvc.ps1
 
     - name: Install NSIS
       if: runner.os == 'Windows'
