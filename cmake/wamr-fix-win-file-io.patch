@@ -1,0 +1,205 @@
+diff --git a/core/shared/platform/windows/win_file.c b/core/shared/platform/windows/win_file.c
+index b848fd6..b3c037e 100644
+--- a/core/shared/platform/windows/win_file.c
++++ b/core/shared/platform/windows/win_file.c
+@@ -897,69 +897,70 @@ os_close(os_file_handle handle, bool is_stdio)
+     return __WASI_ESUCCESS;
+ }
+ 
++// Reads or writes one buffer and waits until Windows is done with it. The
++// event matters: without one, several operations on a file can't be told
++// apart, and Windows writes to the OVERLAPPED structure when an operation
++// completes, so it must not be freed before that.
++// ReadFileEx and WriteFileEx are no use here, as they queue a call to their
++// completion routine even if it is NULL.
++static DWORD
++transfer_at_offset(HANDLE handle, HANDLE event, void *read_to,
++                   const void *write_from, DWORD length, uint64 offset,
++                   DWORD *transferred)
++{
++    ULARGE_INTEGER position = { .QuadPart = offset };
++    OVERLAPPED operation = { 0 };
++    operation.Offset = position.LowPart;
++    operation.OffsetHigh = position.HighPart;
++    operation.hEvent = event;
++    *transferred = 0;
++
++    BOOL done = write_from != NULL
++                    ? WriteFile(handle, write_from, length, NULL, &operation)
++                    : ReadFile(handle, read_to, length, NULL, &operation);
++
++    if (!done && GetLastError() != ERROR_IO_PENDING)
++        return GetLastError();
++    if (!GetOverlappedResult(handle, &operation, transferred, TRUE))
++        return GetLastError();
++    return ERROR_SUCCESS;
++}
++
+ static __wasi_errno_t
+-read_data_at_offset(HANDLE handle, const struct __wasi_iovec_t *iov, int iovcnt,
+-                    __wasi_filesize_t offset, size_t *nwritten)
++read_data_at_offset(HANDLE handle, const struct __wasi_iovec_t *iov,
++                    int iovcnt, __wasi_filesize_t offset, size_t *nread)
+ {
+-    OVERLAPPED *read_operations =
+-        BH_MALLOC((uint32_t)(sizeof(OVERLAPPED) * (uint32_t)iovcnt));
++    HANDLE event = CreateEventW(NULL, TRUE, FALSE, NULL);
+ 
+-    if (read_operations == NULL)
+-        return __WASI_ENOMEM;
++    if (event == NULL)
++        return convert_windows_error_code(GetLastError());
+ 
+-    ULARGE_INTEGER query_offset = { .QuadPart = offset };
+     __wasi_errno_t error = __WASI_ESUCCESS;
+-    size_t total_bytes_read = 0;
+-
+-    const __wasi_iovec_t *current = iov;
+-    int successful_read_count = 0;
+-
+-    for (int i = 0; i < iovcnt; ++i, ++current) {
+-        read_operations[i].Internal = 0;
+-        read_operations[i].InternalHigh = 0;
+-        read_operations[i].Offset = query_offset.LowPart;
+-        read_operations[i].OffsetHigh = query_offset.HighPart;
+-        read_operations[i].hEvent = NULL;
+-
+-        if (!ReadFileEx(handle, current->buf, (DWORD)current->buf_len,
+-                        &read_operations[i], NULL)) {
+-            DWORD win_error = GetLastError();
+-            if (win_error != ERROR_IO_PENDING) {
+-                error = convert_windows_error_code(win_error);
+-                break;
+-            }
+-        }
+-        ++successful_read_count;
+-        query_offset.QuadPart += (DWORD)current->buf_len;
+-    }
++    size_t total = 0;
+ 
+-    // Get the result of all the asynchronous read operations
+-    for (int i = 0; i < successful_read_count; ++i) {
+-        DWORD bytes_transferred = 0;
+-        if (!GetOverlappedResult(handle, &read_operations[i],
+-                                 &bytes_transferred, true)) {
+-            DWORD win_error = GetLastError();
++    for (int i = 0; i < iovcnt; ++i) {
++        DWORD length = (DWORD)iov[i].buf_len;
++        DWORD transferred;
+ 
+-            if (win_error != ERROR_HANDLE_EOF)
+-                error = convert_windows_error_code(win_error);
+-            else
+-                total_bytes_read += (size_t)bytes_transferred;
++        if (length == 0)
++            continue;
+ 
+-            CancelIo(handle);
++        DWORD win_error =
++            transfer_at_offset(handle, event, iov[i].buf, NULL, length,
++                               offset + total, &transferred);
++        total += transferred;
+ 
+-            for (int j = i + 1; j < iovcnt; ++j) {
+-                GetOverlappedResult(handle, &read_operations[j],
+-                                    &bytes_transferred, true);
+-            }
++        if (win_error != ERROR_SUCCESS) {
++            if (win_error != ERROR_HANDLE_EOF)
++                error = convert_windows_error_code(win_error);
+             break;
+         }
+-
+-        total_bytes_read += (size_t)bytes_transferred;
++        if (transferred < length)
++            break;
+     }
+ 
+-    *nwritten = total_bytes_read;
+-
+-    BH_FREE(read_operations);
++    CloseHandle(event);
++    *nread = total;
+     return error;
+ }
+ 
+@@ -1009,58 +1010,36 @@ static __wasi_errno_t
+ write_data_at_offset(HANDLE handle, const struct __wasi_ciovec_t *iov,
+                      int iovcnt, __wasi_filesize_t offset, size_t *nwritten)
+ {
+-    OVERLAPPED *write_operations =
+-        BH_MALLOC((uint32_t)(sizeof(OVERLAPPED) * (uint32_t)iovcnt));
++    HANDLE event = CreateEventW(NULL, TRUE, FALSE, NULL);
+ 
+-    if (write_operations == NULL)
+-        return __WASI_ENOMEM;
++    if (event == NULL)
++        return convert_windows_error_code(GetLastError());
+ 
+-    ULARGE_INTEGER query_offset = { .QuadPart = offset };
+     __wasi_errno_t error = __WASI_ESUCCESS;
+-    size_t total_bytes_written = 0;
+-
+-    const __wasi_ciovec_t *current = iov;
+-    int successful_write_count = 0;
+-    for (int i = 0; i < iovcnt; ++i, ++current) {
+-        write_operations[i].Internal = 0;
+-        write_operations[i].InternalHigh = 0;
+-        write_operations[i].Offset = query_offset.LowPart;
+-        write_operations[i].OffsetHigh = query_offset.HighPart;
+-        write_operations[i].hEvent = NULL;
+-
+-        if (!WriteFileEx(handle, current->buf, (DWORD)current->buf_len,
+-                         &write_operations[i], NULL)) {
+-            DWORD win_error = GetLastError();
+-            if (win_error != ERROR_IO_PENDING) {
+-                error = convert_windows_error_code(win_error);
+-                break;
+-            }
+-        }
+-        ++successful_write_count;
+-        query_offset.QuadPart += (DWORD)current->buf_len;
+-    }
++    size_t total = 0;
+ 
+-    // Get the result of all the asynchronous writes
+-    for (int i = 0; i < successful_write_count; ++i) {
+-        DWORD bytes_transferred = 0;
+-        if (!GetOverlappedResult(handle, &write_operations[i],
+-                                 &bytes_transferred, true)) {
+-            error = convert_windows_error_code(GetLastError());
+-            CancelIo(handle);
++    for (int i = 0; i < iovcnt; ++i) {
++        DWORD length = (DWORD)iov[i].buf_len;
++        DWORD transferred;
+ 
+-            for (int j = i + 1; j < iovcnt; ++j) {
+-                GetOverlappedResult(handle, &write_operations[j],
+-                                    &bytes_transferred, true);
+-            }
++        if (length == 0)
++            continue;
++
++        DWORD win_error =
++            transfer_at_offset(handle, event, NULL, iov[i].buf, length,
++                               offset + total, &transferred);
++        total += transferred;
++
++        if (win_error != ERROR_SUCCESS) {
++            error = convert_windows_error_code(win_error);
+             break;
+         }
+-
+-        total_bytes_written += (size_t)bytes_transferred;
++        if (transferred < length)
++            break;
+     }
+ 
+-    *nwritten = total_bytes_written;
+-
+-    BH_FREE(write_operations);
++    CloseHandle(event);
++    *nwritten = total;
+     return error;
+ }
+ 

@@ -36,19 +36,23 @@ FetchContent_GetProperties(wamr)
 if(NOT wamr_POPULATED)
   FetchContent_Populate(wamr)
 
-  # Local fixes for WAMR 2.4.4 on Windows (the first two are in win_file.c):
+  # Local fixes for WAMR 2.4.4 on Windows (the first three are in win_file.c):
   #  - backslash-comments: trailing backslashes in comments that clang treats
   #    as line continuations, causing compile errors.
   #  - handle-filepath-drive: paths were rebuilt without the drive letter, so
   #    any WASI preopen (e.g. the SD card folder) not on the process's current
   #    drive was unreachable.
+  #  - file-io: reads and writes used ReadFileEx/WriteFileEx without a completion
+  #    routine, which Windows still queues a call to, and didn't reliably wait
+  #    for them to finish. Do one at a time, each waited on with an event.
   #  - arm64: assemble the AArch64 invokeNative with clang rather than MASM,
   #    and pass native call arguments the way the Arm calling convention does
   #    (8 integer and 8 floating point registers, counted separately). Only
   #    applied on Windows arm64.
   set(_wamr_patches
       wamr-fix-win-backslash-comments.patch
-      wamr-fix-win-handle-filepath-drive.patch)
+      wamr-fix-win-handle-filepath-drive.patch
+      wamr-fix-win-file-io.patch)
   if(WIN32 AND WAMR_BUILD_TARGET STREQUAL "AARCH64")
     list(APPEND _wamr_patches wamr-fix-win-arm64.patch)
   endif()
