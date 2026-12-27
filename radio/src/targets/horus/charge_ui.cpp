@@ -26,6 +26,7 @@
 #include "hal.h"
 #include "hal/gpio.h"
 #include "hal/module_port.h"
+#include "hal/usb_driver.h"
 #include "stm32_gpio.h"
 
 #include "edgetx.h"
@@ -38,6 +39,7 @@
 #include "LvglWrapper.h"
 #include "startup_shutdown.h"
 #include "os/sleep.h"
+#include "os/task.h"
 #include "hal/watchdog_driver.h"
 
 #include <lvgl/lvgl.h>
@@ -61,7 +63,7 @@ static void pollCsd203Sensors()
 static bool chargeCableConnected()
 {
 #if defined(SIMU)
-  return usbChargerLed();
+  return usbPlugged();
 #else
   return gpio_read(USB_USBDet_GPIO) != 0;
 #endif
@@ -869,7 +871,8 @@ void shutdownChargeWait()
   s_chargeDlg = new ChargeDashboardDialog(true);
   s_chargeDlg->onClosing([]() { s_chargeDlg = nullptr; });
 
-  while (chargeCableConnected() && !s_shutdownChargeForceQuit) {
+  while (task_running() && chargeCableConnected() &&
+         !s_shutdownChargeForceQuit) {
     WDG_RESET();
     pollShutdownChargeRtnQuit();
     pollCsd203Sensors();
