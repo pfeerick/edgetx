@@ -272,7 +272,7 @@ class SwitchGroup : public Window
         });
     startChoice->setTextHandler([=](int sw) -> std::string {
       if (sw == 0)
-        return "=";
+        return STR_LAST;
       if (sw == switchGetMaxSwitches() + 1)
         return STR_OFF;
       return switchGetDefaultName(sw - 1);
