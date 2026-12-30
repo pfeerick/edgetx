@@ -40,6 +40,17 @@ std::string color_to_hex( unsigned int i )
   return stream.str();
 }
 
+// Returns 0 (first theme color) if malformed, same as the radio
+static unsigned int parse_color(const std::string & s)
+{
+  const bool themeColor = s.compare(0, 6, "COLIDX") == 0;
+  unsigned int c = 0;
+  if (sscanf(s.c_str(), themeColor ? "COLIDX%u" : "0x%x", &c) != 1)
+    return 0;
+  // Mark as RGB color
+  return themeColor ? c : (c & 0xFFFFFF) | 0x80000000;
+}
+
 namespace YAML
 {
 ENUM_CONVERTER(ZoneOptionValueEnum, zoneOptionValueEnum);
@@ -93,16 +104,10 @@ bool convert<ZoneOptionValueTyped>::decode(const Node& node,
       value["boolValue"] >> rhs.value.boolValue;
       value["stringValue"] >> rhs.value.stringValue;
       value["source"] >> rhs.value.sourceValue;
-      std::string s;
-      value["color"] >> s;
-      if (s.substr(0, 6) == "COLIDX") {
-        // Index color
-        rhs.value.colorValue = stoi(s.substr(6));
-      } else {
-        unsigned int c;
-        sscanf(s.c_str(), "0x%x", &c);
-        // Mark as RGB color
-        rhs.value.colorValue = c | 0x80000000;
+      if (value["color"]) {
+        std::string s;
+        value["color"] >> s;
+        rhs.value.colorValue = parse_color(s);
       }
     }
   }

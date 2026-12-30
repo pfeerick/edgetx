@@ -27,6 +27,7 @@ set(${PROJECT_NAME}_NAMES
   radiodataconversionstate
   rawsource
   rawswitch
+  screendefinitions
   sensordata
   sourcenumref
   telem_data

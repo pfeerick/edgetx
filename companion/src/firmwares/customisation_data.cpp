@@ -107,7 +107,7 @@ inline void setZoneOptionValue(ZoneOptionValue& zov, unsigned int value)
   zov.unsignedValue = value;
 }
 
-inline ZoneOptionValueEnum zoneValueEnumFromType(ZoneOption::Type type)
+ZoneOptionValueEnum zoneValueEnumFromType(ZoneOption::Type type)
 {
   switch(type) {
   case ZoneOption::String:

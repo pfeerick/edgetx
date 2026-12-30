@@ -456,5 +456,6 @@ class ModelData {
     }
     void updateResetParam(CustomFunctionData * cfd);
     void updateSourceNumRef(int & value);
+    void updateWidgetRef(ZonePersistentData & zone);
     void initTopBar();
 };

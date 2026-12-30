@@ -110,6 +110,8 @@ struct ZoneOption
   ZoneOptionValue max;
 };
 
+ZoneOptionValueEnum zoneValueEnumFromType(ZoneOption::Type type);
+
 struct ZoneOptionValueTyped
 {
   ZoneOptionValueEnum type;
