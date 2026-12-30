@@ -155,6 +155,75 @@ QRgb ScreenDefinitions::fixedColor(unsigned int index)
   return fixedColors().value(index - FIRST_FIXED_COLOR);
 }
 
+// enum SwitchSources in radio/src/dataconstants.h
+static QVector<QPair<RawSwitchType, int>> switchCounts()
+{
+  const Board::Type board = getCurrentBoard();
+  return {
+    { SWITCH_TYPE_SWITCH, 20 * 3 },
+    { SWITCH_TYPE_MULTIPOS_POT, 16 * 6 },
+    { SWITCH_TYPE_TRIM, Boards::getCapability(board, Board::NumTrims) > 6 ? 16 : 12 },
+    { SWITCH_TYPE_VIRTUAL, 64 },
+    { SWITCH_TYPE_ON, 1 },
+    { SWITCH_TYPE_ONE, 1 },
+    { SWITCH_TYPE_FLIGHT_MODE, 9 },
+    { SWITCH_TYPE_TELEMETRY, 1 },
+    { SWITCH_TYPE_SENSOR, Boards::getCapability(board, Board::IsH7) ? 99 : 60 },
+    { SWITCH_TYPE_ACT, 1 },
+    { SWITCH_TYPE_TRAINER, 1 },
+  };
+}
+
+// The index of the first switch of a type
+static int firstSwitch(RawSwitchType type)
+{
+  const Board::Type board = getCurrentBoard();
+  switch (type) {
+    case SWITCH_TYPE_ON:
+      return 0;
+    case SWITCH_TYPE_MULTIPOS_POT:  // counts from the first stick
+      return 1 + Boards::getCapability(board, Board::Sticks) * Boards::getCapability(board, Board::MultiposPotsPositions);
+    default:
+      return 1;
+  }
+}
+
+int ScreenDefinitions::switchNumber(const RawSwitch & sw)
+{
+  if (sw.type == SWITCH_TYPE_OFF)
+    return -switchNumber(RawSwitch(SWITCH_TYPE_ON));
+
+  int number = 1;
+  for (const auto & [type, count] : switchCounts()) {
+    if (type == sw.type) {
+      const int offset = abs(sw.index) - firstSwitch(type);
+      if (offset < 0 || offset >= count)
+        return 0;
+      return sw.index < 0 ? -(number + offset) : number + offset;
+    }
+    number += count;
+  }
+  return 0;
+}
+
+RawSwitch ScreenDefinitions::switchNumbered(int number)
+{
+  if (number == 0)
+    return RawSwitch();
+
+  int offset = abs(number) - 1;
+  for (const auto & [type, count] : switchCounts()) {
+    if (offset < count) {
+      if (type == SWITCH_TYPE_ON)
+        return RawSwitch(number < 0 ? SWITCH_TYPE_OFF : SWITCH_TYPE_ON);
+      const int index = firstSwitch(type) + offset;
+      return RawSwitch(type, number < 0 ? -index : index);
+    }
+    offset -= count;
+  }
+  return RawSwitch(MAX_SWITCH_TYPE);
+}
+
 // from radio/src/gui/colorlcd/layouts
 QVector<LayoutDefinition> ScreenDefinitions::layouts()
 {
@@ -294,7 +363,9 @@ void ScreenOperations::setWidget(ZonePersistentData & zone, const WidgetDefiniti
 {
   zone.clear();
   zone.widgetName = widget.name;
-  completeOptions(zone, widget);
+  // an empty option has the type of some of them, so it would seem to be set
+  for (int i = 0; i < widget.options.size() && i < MAX_WIDGET_OPTIONS; i++)
+    widget.options.at(i).reset(zone.widgetData.options[i]);
 }
 
 void ScreenOperations::completeOptions(ZonePersistentData & zone, const WidgetDefinition & widget)

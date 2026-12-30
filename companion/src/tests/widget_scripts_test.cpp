@@ -161,6 +161,15 @@ TEST(WidgetScripts, KeepsValuesOfUnreadableOptions)
   EXPECT_EQ(zone.widgetData.options[1].value.signedValue, 7);
 }
 
+TEST(WidgetScripts, NewWidgetsGetTheirDefaults)
+{
+  const WidgetDefinition def = readOptions("options = { { \"A\", CHOICE, 2, { \"One\", \"Two\" } }, { \"B\", SLIDER, 4 }, { \"C\", VALUE, 7 } }");
+  ZonePersistentData zone;
+  ScreenOperations::setWidget(zone, def);
+  EXPECT_EQ(zone.widgetData.options[0].value.unsignedValue, 2u);
+  EXPECT_EQ(zone.widgetData.options[1].value.unsignedValue, 4u);
+  EXPECT_EQ(zone.widgetData.options[2].value.signedValue, 7);
+}
 TEST(WidgetScripts, OnlyTrustsPlainVariables)
 {
   EXPECT_EQ(returned("local a = 5 return a"), 5);
@@ -177,6 +186,58 @@ TEST(WidgetScripts, OnlyTrustsPlainVariables)
   EXPECT_EQ(LuaValue::returnedBy("local t = {1} return t").kind, LuaValue::Table);
   EXPECT_EQ(LuaValue::returnedBy("local t = {1} change(t) return t").kind, LuaValue::Other);
   EXPECT_EQ(LuaValue::returnedBy("local t = {1} t[1] = 2 return t").kind, LuaValue::Other);
+}
+
+TEST(WidgetScripts, ReadsTablesThatOnlyLaterFunctionsUse)
+{
+  const std::string types = "local types = { labels = { \"One\", \"Two\" } } ";
+  const std::string result = " return { name = \"A\", create = create, options = { { \"Type\", CHOICE, 1, types.labels } } }";
+
+  const WidgetDefinition def = WidgetScripts::read(types + "local function create(z) return load(\"app\")(types) end" + result);
+  ASSERT_EQ(def.options.size(), 1);
+  EXPECT_TRUE(def.options[0].known);
+  EXPECT_EQ(def.options[0].choices, QStringList({"One", "Two"}));
+
+  for (const char * other : {
+         "local function create() change(types) end create()",
+         "local function create() types.labels = {} end",
+         "local function create() types.labels[1] = 5 end",
+         "change(types.labels)",
+         "types.labels, x = {}, 1",
+         "local x = types.labels",
+       }) {
+    const WidgetDefinition changed = WidgetScripts::read(types + other + result);
+    ASSERT_EQ(changed.options.size(), 1) << other;
+    EXPECT_FALSE(changed.options[0].known) << other;
+  }
+  EXPECT_EQ(returned("local t = { a = { b = 5 } } return t.a.b"), 5);
+  EXPECT_EQ(returned("local t = { a = 5 } return t.b"), -999);
+}
+
+TEST(WidgetScripts, ShowsTranslatedNames)
+{
+  const std::string options = "options = { { \"arm_id\", SWITCH }, { \"My size\", VALUE }, { \"plain\", BOOL } }, translate = ";
+  const std::string texts = "{ arm_id = \"Arm switch\", [\"My size\"] = \"Size\", App = \"The app\" }";
+
+  for (const std::string & script : {
+         "local function translate(name) local t = " + texts + " return t[name] end return { name = \"App\", " + options + "translate }",
+         "local t = " + texts + " local function tr(n, lang) return t[n] or n end return { name = \"App\", " + options + "tr }",
+         "return { name = \"App\", " + options + "function(n) local t = " + texts + "; return t[n]; end }",
+       }) {
+    const WidgetDefinition def = WidgetScripts::read(script);
+    EXPECT_EQ(def.name, "App") << script;
+    EXPECT_EQ(def.title, "The app") << script;
+    ASSERT_EQ(def.options.size(), 3) << script;
+    EXPECT_EQ(def.options[0].name, "Arm switch") << script;
+    EXPECT_EQ(def.options[1].name, "Size") << script;
+    EXPECT_EQ(def.options[2].name, "plain") << script;
+  }
+
+  // not a plain lookup
+  const WidgetDefinition other = WidgetScripts::read(
+    "local function tr(n) local t = " + texts + " if x then t = {} end return t[n] end return { name = \"App\", " + options + "tr }");
+  ASSERT_EQ(other.options.size(), 3);
+  EXPECT_EQ(other.options[0].name, "arm_id");
 }
 
 TEST(WidgetScripts, SurvivesBrokenScripts)

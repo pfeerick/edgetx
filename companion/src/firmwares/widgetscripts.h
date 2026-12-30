@@ -29,13 +29,13 @@
 // That only works for what is written out plainly, anything else is Other.
 struct LuaValue
 {
-  enum Kind { Nil, Bool, Number, Text, Name /* not set by the script, such as SOURCE */, Table, Other };
+  enum Kind { Nil, Bool, Number, Text, Name /* not set by the script, such as SOURCE */, Table, Function, Other };
 
   Kind kind = Other;
   int number = 0;  // also of Bool
   std::string text;
   std::vector<LuaValue> list;
-  std::vector<std::pair<std::string, LuaValue>> fields;
+  std::vector<std::pair<std::string, LuaValue>> fields;  // of a Function: what it looks up by its first parameter
 
   const LuaValue * field(const std::string & name) const;
 

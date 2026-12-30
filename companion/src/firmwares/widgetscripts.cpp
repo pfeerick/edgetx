@@ -315,8 +315,16 @@ class Script
             value.kind = LuaValue::Bool;
             value.number = token.text == "true";
           }
-          else if (token.text != "function" && token.text != "not") {
+          else if (token.text == "function") {
+            value = function(place, deepest, end);
+          }
+          else if (token.text != "not") {
             value = variable(token.text, deepest);
+            while (is(end, ".") && isWord(end + 1)) {
+              const LuaValue * field = value.kind == LuaValue::Table ? value.field(tokens[end + 1].text) : nullptr;
+              value = field ? LuaValue(*field) : LuaValue();
+              end += 2;
+            }
           }
           break;
       }
@@ -337,22 +345,66 @@ class Script
       int place = start + 1;
 
       while (!isEnd(place)) {
-        const bool named = tokens[place].kind == Token::Word && is(place + 1, "=");
+        // name = value or ["name"] = value
+        const bool quoted = is(place, "[") && place + 1 < size() && tokens[place + 1].kind == Token::Text &&
+                            is(place + 2, "]") && is(place + 3, "=");
+        const bool named = quoted || (isWord(place) && is(place + 1, "="));
+        const std::string name = named ? tokens[quoted ? place + 1 : place].text : "";
         int stop;
-        LuaValue value = read(named ? place + 2 : place, deepest, stop);
+        LuaValue value = read(quoted ? place + 4 : named ? place + 2 : place, deepest, stop);
         // such as a calculation, a function or a field with a calculated name
         while (!endsValue(stop)) {
           value = LuaValue();
           stop++;
         }
         if (named)
-          result.fields.emplace_back(tokens[place].text, value);
+          result.fields.emplace_back(name, value);
         else
           result.list.push_back(value);
         place = isEnd(stop) ? stop : stop + 1;
       }
 
       end = place + 1;
+      return result;
+    }
+
+    // Only understands functions such as
+    //   function(name) local texts = { a = "A" } return texts[name] end
+    LuaValue function(int start, int deepest, int & end)
+    {
+      LuaValue result;
+      const int last = closing(start, "end");
+      end = last + 1;
+      if (last >= size() || !hasTime(VALUE_COST))
+        return result;
+      result.kind = LuaValue::Function;
+
+      const int open = is(start + 1, "(") ? start + 1 : start + 2;
+      if (deepest == 0 || !is(open, "(") || !isWord(open + 1))
+        return result;
+      const char * parameter = tokens[open + 1].text.c_str();
+
+      int place = closing(open, ")") + 1;
+      std::string name;
+      LuaValue texts;
+      if (is(place, "local") && isWord(place + 1) && is(place + 2, "=") && is(place + 3, "{")) {
+        name = tokens[place + 1].text;
+        texts = table(place + 3, deepest - 1, place);
+        if (is(place, ";"))
+          place++;
+      }
+
+      if (!is(place, "return") || !isWord(place + 1) || !is(place + 2, "[") || !is(place + 3, parameter) || !is(place + 4, "]"))
+        return result;
+      if (tokens[place + 1].text != name)
+        texts = variable(tokens[place + 1].text, deepest - 1);
+      place += 5;
+      if (is(place, "or") && is(place + 1, parameter))
+        place += 2;
+      if (is(place, ";"))
+        place++;
+      if (place == last && texts.kind == LuaValue::Table)
+        result.fields = texts.fields;
       return result;
     }
 
@@ -379,17 +431,29 @@ class Script
           continue;
 
         const bool oneOfMany = !isIn("{") && !isIn("(") && (is(i - 1, ",") || is(i + 1, ","));
-        if (oneOfMany || is(i - 1, "function"))
+        if (oneOfMany)
           return LuaValue();
 
-        if (is(i + 1, "=")) {
+        if (is(i - 1, "function")) {
+          if (setAt >= 0 || !inside[i - 1].empty() || !is(i + 1, "("))
+            return LuaValue();
+          setAt = i - 1;
+        }
+        else if (is(i + 1, "=")) {
           if (setAt >= 0 || !around.empty())
             return LuaValue();
           setAt = i + 2;
         }
         else {
-          const bool kept = isIn("{") || is(i - 1, "#") || (is(i - 1, "return") && around.empty());
-          handedOn = handedOn || !kept || is(i + 1, ".") || is(i + 1, "[") || is(i + 1, ":");
+          // the part that is used, such as t.a[1]
+          int next = i + 1;
+          while ((is(next, ".") && isWord(next + 1)) || is(next, "["))
+            next = is(next, "[") ? closing(next, "]") + 1 : next + 2;
+          const bool whole = next == i + 1;
+          const bool ends = is(next, ",") || is(next, ";") || is(next, "}") || next >= size();
+          const bool kept = (whole && is(i - 1, "#")) || ((whole || ends) && (isIn("{") || (is(i - 1, "return") && around.empty())));
+          const bool changed = is(next, "=") || is(next, ":") || (!whole && is(next, ",") && !isIn("{") && !isIn("("));
+          handedOn = handedOn || changed || !(kept || isInLaterFunction(i));
         }
       }
 
@@ -410,6 +474,42 @@ class Script
       if (!whole || (handedOn && value.kind == LuaValue::Table))
         return LuaValue();
       return value;
+    }
+
+    // In a function that the script only returns, so that it runs after the radio has read the rest
+    bool isInLaterFunction(int place)
+    {
+      if (inside[place].empty())
+        return false;
+      const int start = inside[place].front();
+      if (!is(start, "function") || !isWord(start + 1) || !hasTime(VALUE_COST))
+        return false;
+
+      const char * name = tokens[start + 1].text.c_str();
+      for (int i = 0; i < size(); i++) {
+        if (i == start + 1 || !is(i, name) || is(i - 1, ".") || is(i - 1, ":"))
+          continue;
+        const std::vector<int> & around = inside[i];
+        const bool returned = around.size() == 1 && is(around[0], "{") && is(around[0] - 1, "return");
+        if (!returned || !(is(i + 1, "=") || is(i + 1, ",") || is(i + 1, ";") || is(i + 1, "}")))
+          return false;
+      }
+      return true;
+    }
+
+    bool isWord(int place) const
+    {
+      return place >= 0 && place < size() && tokens[place].kind == Token::Word;
+    }
+
+    // Where the bracket or block that opens at a place ends
+    int closing(int place, const char * text) const
+    {
+      const size_t around = inside[place].size();
+      int end = place + 1;
+      while (end < size() && !(inside[end].size() == around && is(end, text)))
+        end++;
+      return end;
     }
 
     bool hasParameter(int place, const char * name) const
@@ -575,6 +675,19 @@ WidgetDefinition WidgetScripts::read(const std::string & script)
   if (widget.optionsKnown) {
     for (size_t i = 0; i < options->list.size() && i < MAX_WIDGET_OPTIONS; i++)
       widget.options << readOption(options->list[i]);
+  }
+
+  // see LuaWidgetFactory::translateOptions() of the radio
+  const LuaValue * translate = value.field("translate");
+  if (translate && translate->kind == LuaValue::Function) {
+    const auto show = [&](QString & text) {
+      const LuaValue * shown = translate->field(text.toStdString());
+      if (shown && shown->kind == LuaValue::Text)
+        text = QString::fromStdString(shown->text);
+    };
+    show(widget.title);
+    for (ScreenOption & option : widget.options)
+      show(option.name);
   }
 
   return widget;

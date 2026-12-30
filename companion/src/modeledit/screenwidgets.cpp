@@ -137,6 +137,8 @@ QWidget * ScreenOptionsEditor::createEditor(const ScreenOption & option, int ind
     case ZoneOption::Bool: {
       QCheckBox * box = new QCheckBox(content);
       box->setChecked(value.value.boolValue);
+      // the Windows 11 style draws a box without text wider than its size hint
+      box->setMinimumSize(box->sizeHint() + QSize(4, 2));
       connect(box, &QCheckBox::toggled, this, [=](bool checked) {
         ZoneOptionValueTyped changed = value;
         changed.value.boolValue = checked;
@@ -225,7 +227,23 @@ QWidget * ScreenOptionsEditor::createEditor(const ScreenOption & option, int ind
       return addList(timers, 0);
     }
 
-    default:  // the number of a switch depends on the radio
+    case ZoneOption::Switch: {
+      QComboBox * combo = new QComboBox(content);
+      const RawSwitch current = ScreenDefinitions::switchNumbered((int)value.value.unsignedValue);
+      combo->setModel(context.switches);
+      combo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+      // shown if it isn't in the list
+      combo->setPlaceholderText(current.toString(Board::BOARD_UNKNOWN, context.generalSettings, context.model));
+      combo->setCurrentIndex(combo->findData(current.toValue()));
+      connect(combo, &QComboBox::activated, this, [=]() {
+        ZoneOptionValueTyped changed = value;
+        changed.value.unsignedValue = ScreenDefinitions::switchNumber(RawSwitch(combo->currentData().toInt()));
+        emit optionChanged(index, changed);
+      });
+      return combo;
+    }
+
+    default:
       return new QLabel(tr("Only the radio can change this"), content);
   }
 }

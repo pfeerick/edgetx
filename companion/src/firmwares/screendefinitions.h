@@ -29,6 +29,7 @@
 #include <QVector>
 
 class Firmware;
+class RawSwitch;
 class ModelData;
 
 // What the radio knows about its layouts and widgets, which model files don't hold
@@ -89,6 +90,10 @@ class ScreenDefinitions
     // colors that the radio only has for scripts, by their number in the file
     static bool isFixedColor(unsigned int index);
     static QRgb fixedColor(unsigned int index);
+
+    // Options hold the number that color radios have for a switch
+    static int switchNumber(const RawSwitch & sw);
+    static RawSwitch switchNumbered(int number);
 };
 
 class ScreenOperations

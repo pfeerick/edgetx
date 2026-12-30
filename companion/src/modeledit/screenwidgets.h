@@ -38,6 +38,7 @@ struct ScreenEditorContext
   ModelData * model = nullptr;
   GeneralSettings * generalSettings = nullptr;
   FilteredItemModel * sources = nullptr;
+  FilteredItemModel * switches = nullptr;
   QVector<WidgetDefinition> widgets;
   QVector<QRgb> themeColors;
   QString sdPath;

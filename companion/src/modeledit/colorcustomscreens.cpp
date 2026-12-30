@@ -259,6 +259,8 @@ ColorCustomScreensPanel::ColorCustomScreensPanel(QWidget * parent, ModelData & m
   // the radio doesn't offer inverted sources here
   context.sources = new FilteredItemModel(sharedItemModels->getItemModel(AbstractItemModel::IMID_RawSource),
                                           RawSource::NoneGroup | RawSource::PositiveGroup);
+  context.switches = new FilteredItemModel(sharedItemModels->getItemModel(AbstractItemModel::IMID_RawSwitch),
+                                           RawSwitch::AllSwitchContexts);
   context.sdPath = g.profile[g.id()].sdPath().trimmed();
   context.widgets = ScreenDefinitions::builtInWidgets(firmware);
   WidgetScripts::add(context.sdPath, context.widgets);
@@ -295,16 +297,18 @@ ColorCustomScreensPanel::ColorCustomScreensPanel(QWidget * parent, ModelData & m
   connect(leftButton, &QPushButton::clicked, this, [=]() { moveScreen(-1); });
   connect(rightButton, &QPushButton::clicked, this, [=]() { moveScreen(1); });
   connect(removeButton, &QPushButton::clicked, this, &ColorCustomScreensPanel::removeScreen);
-  // the lists of sources lose what is selected when the model changes
+  // the lists lose what is selected when the model changes
   connect(context.sources, &FilteredItemModel::updateComplete, this, &ColorCustomScreensPanel::update);
+  connect(context.switches, &FilteredItemModel::updateComplete, this, &ColorCustomScreensPanel::update);
 }
 
 ColorCustomScreensPanel::~ColorCustomScreensPanel()
 {
-  // the editors use the list of sources until they are gone
+  // the editors use the lists until they are gone
   tabWidget->disconnect(this);
   delete tabWidget;
   delete context.sources;
+  delete context.switches;
 }
 
 void ColorCustomScreensPanel::addPanel(GenericPanel * panel, const QString & title)

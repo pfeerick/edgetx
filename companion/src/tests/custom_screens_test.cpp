@@ -201,6 +201,36 @@ TEST_F(CustomScreensTest, ColorsDecode)
   EXPECT_EQ(options[4].value.colorValue, 0u);
 }
 
+// The numbers are those of enum SwitchSources of the radio
+TEST_F(CustomScreensTest, SwitchesHaveTheNumbersOfTheRadio)
+{
+  const int sticks = Boards::getCapability(getCurrentBoard(), Board::Sticks);
+  const QVector<QPair<RawSwitch, int>> known = {
+    { RawSwitch(), 0 },
+    { RawSwitch(SWITCH_TYPE_SWITCH, 1), 1 },
+    { RawSwitch(SWITCH_TYPE_SWITCH, -16), -16 },
+    { RawSwitch(SWITCH_TYPE_MULTIPOS_POT, sticks * 6 + 1), 61 },
+    { RawSwitch(SWITCH_TYPE_TRIM, 1), 157 },
+    { RawSwitch(SWITCH_TYPE_VIRTUAL, 1), 169 },
+    { RawSwitch(SWITCH_TYPE_VIRTUAL, -64), -232 },
+    { RawSwitch(SWITCH_TYPE_ON), 233 },
+    { RawSwitch(SWITCH_TYPE_OFF), -233 },
+    { RawSwitch(SWITCH_TYPE_ONE, 1), 234 },
+    { RawSwitch(SWITCH_TYPE_FLIGHT_MODE, 1), 235 },
+    { RawSwitch(SWITCH_TYPE_TELEMETRY, 1), 244 },
+    { RawSwitch(SWITCH_TYPE_SENSOR, 1), 245 },
+    { RawSwitch(SWITCH_TYPE_ACT, 1), 305 },
+    { RawSwitch(SWITCH_TYPE_TRAINER, 1), 306 },
+  };
+  for (const auto & [sw, number] : known) {
+    EXPECT_EQ(ScreenDefinitions::switchNumber(sw), number);
+    EXPECT_TRUE(ScreenDefinitions::switchNumbered(number) == sw) << number;
+  }
+
+  for (int number = -306; number <= 306; number++)
+    EXPECT_EQ(ScreenDefinitions::switchNumber(ScreenDefinitions::switchNumbered(number)), number);
+  EXPECT_EQ(ScreenDefinitions::switchNumbered(307).type, MAX_SWITCH_TYPE);
+}
 TEST_F(CustomScreensTest, UnknownWidgetIsKept)
 {
   ZonePersistentData & z = zone(0, 0);
