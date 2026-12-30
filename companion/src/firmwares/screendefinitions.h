@@ -86,6 +86,9 @@ class ScreenDefinitions
     static QStringList themeColors();
     static QVector<QRgb> defaultThemeColors();
     static unsigned int rgbColor(QRgb rgb);
+    // colors that the radio only has for scripts, by their number in the file
+    static bool isFixedColor(unsigned int index);
+    static QRgb fixedColor(unsigned int index);
 };
 
 class ScreenOperations
@@ -99,6 +102,8 @@ class ScreenOperations
     // Does what the radio does when it loads a widget: resets options of another type
     static void completeOptions(ZonePersistentData & zone, const WidgetDefinition & widget);
 
+    // The radio stops at the first one without a layout
+    static int screenCount(const ModelData & model);
     static bool addScreen(ModelData & model);
     static bool removeScreen(ModelData & model, int index);
     static bool moveScreen(ModelData & model, int from, int to);

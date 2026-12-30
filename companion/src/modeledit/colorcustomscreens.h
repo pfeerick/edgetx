@@ -23,23 +23,33 @@
 
 #include "modeledit.h"
 #include "eeprominterface.h"
+#include "screenwidgets.h"
 
-#include <QtCore>
+class CompoundItemModelFactory;
+class FilteredItemModel;
+class QComboBox;
+class QLabel;
+class QPushButton;
+class QTabWidget;
 
 class UserInterfacePanel : public ModelPanel
 {
     Q_OBJECT
 
   public:
-    UserInterfacePanel(QWidget *parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware);
-    virtual ~UserInterfacePanel();
+    UserInterfacePanel(QWidget * parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware,
+                       const ScreenEditorContext & context);
+
+    void update() override;
 
   private:
-    QGridLayout * grid;
-    int currindex = -1;
-    QVector<QPushButton *> widgetbtns;
-    QVector<QFrame *> optswidgets;
-    QVector<QGridLayout *> optsgrids;
+    ScreenWidgetsEditor * editor;
+    QComboBox * width;
+
+    int zones() const;
+    QVector<int> widths() const;
+    void updateWidth();
+    void onWidthChosen();
 };
 
 class CustomScreenPanel : public ModelPanel
@@ -47,15 +57,21 @@ class CustomScreenPanel : public ModelPanel
     Q_OBJECT
 
   public:
-    CustomScreenPanel(QWidget *parent, ModelData & model, int index, GeneralSettings & generalSettings, Firmware * firmware);
-    virtual ~CustomScreenPanel();
+    CustomScreenPanel(QWidget * parent, ModelData & model, int index, GeneralSettings & generalSettings, Firmware * firmware,
+                      const ScreenEditorContext & context);
+
+    void update() override;
 
   private:
-    QGridLayout * grid;
-    int currindex = -1;
-    QVector<QPushButton *> widgetbtns;
-    QVector<QFrame *> optswidgets;
-    QVector<QGridLayout *> optsgrids;
+    RadioLayout::CustomScreenData & screen;
+    QComboBox * layoutCombo;
+    ScreenOptionsEditor * options;
+    ScreenWidgetsEditor * editor;
+    QLabel * note;
+
+    void updateZones(const LayoutDefinition & layout);
+    void onLayoutChosen();
+    void onOptionChanged(int index, const ZoneOptionValueTyped & value);
 };
 
 class ColorCustomScreensPanel : public ModelPanel
@@ -63,21 +79,24 @@ class ColorCustomScreensPanel : public ModelPanel
     Q_OBJECT
 
   public:
-    ColorCustomScreensPanel(QWidget *parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware,
-                  CompoundItemModelFactory * sharedItemModels);
+    ColorCustomScreensPanel(QWidget * parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware,
+                            CompoundItemModelFactory * sharedItemModels);
     virtual ~ColorCustomScreensPanel();
 
+    void update() override;
+
   private:
-    QTabWidget *tabWidget;
-    QGridLayout * grid;
-    QVector<GenericPanel *> panels;
+    ScreenEditorContext context;
+    QTabWidget * tabWidget;
+    QPushButton * addButton;
+    QPushButton * leftButton;
+    QPushButton * rightButton;
+    QPushButton * removeButton;
 
-    QString getTabName(int index);
+    int currentScreen() const;
+    void addPanel(GenericPanel * panel, const QString & title);
+    void rebuildScreens(int current);
+    void updateButtons();
+    void moveScreen(int step);
+    void removeScreen();
 };
-
-void addGridLabel(QGridLayout * grid, QString text, int row, int col, int colspan = 1);
-void addGridBlankRow(QGridLayout * grid, int & row);
-void addGridLine(QGridLayout * grid, int row, int col, int colspan);
-
-template <class T>
-QGridLayout * addOptionsLayout(T & persistentData, int optioncnt, QString title = "");

@@ -133,6 +133,28 @@ QVector<QRgb> ScreenDefinitions::defaultThemeColors()
            qRgb(140, 140, 140), qRgb(0, 0, 0), qRgb(255, 255, 255) };
 }
 
+// from radio/src/gui/colorlcd/colors.cpp
+static const QVector<QRgb> & fixedColors()
+{
+  static const QVector<QRgb> colors = {
+    0x000000, 0xFFFFFF, 0xEAEAEA, 0xC0C0C0, 0x404040, 0x606060, 0xFF0000, 0xA00000, 0xFF9999, 0x00FF00,
+    0x00A000, 0x00B43C, 0x0000FF, 0x0000A0, 0x00FFFF, 0xFFFF00, 0x9C6D20, 0x6A4810, 0xE5641E, 0xC000C0,
+  };
+  return colors;
+}
+
+constexpr unsigned int FIRST_FIXED_COLOR {14};
+
+bool ScreenDefinitions::isFixedColor(unsigned int index)
+{
+  return index >= FIRST_FIXED_COLOR && index < FIRST_FIXED_COLOR + fixedColors().size();
+}
+
+QRgb ScreenDefinitions::fixedColor(unsigned int index)
+{
+  return fixedColors().value(index - FIRST_FIXED_COLOR);
+}
+
 // from radio/src/gui/colorlcd/layouts
 QVector<LayoutDefinition> ScreenDefinitions::layouts()
 {
@@ -293,9 +315,17 @@ void ScreenOperations::completeOptions(ZonePersistentData & zone, const WidgetDe
   }
 }
 
+int ScreenOperations::screenCount(const ModelData & model)
+{
+  int count = 0;
+  while (count < MAX_CUSTOM_SCREENS && !model.customScreens.customScreenData[count].isEmpty())
+    count++;
+  return count;
+}
+
 bool ScreenOperations::addScreen(ModelData & model)
 {
-  const int count = model.getCustomScreensCount();
+  const int count = screenCount(model);
   if (count >= MAX_CUSTOM_SCREENS)
     return false;
 
@@ -307,7 +337,7 @@ bool ScreenOperations::addScreen(ModelData & model)
 
 bool ScreenOperations::removeScreen(ModelData & model, int index)
 {
-  const int count = model.getCustomScreensCount();
+  const int count = screenCount(model);
   // the radio always has at least one
   if (count < 2 || index < 0 || index >= count)
     return false;
@@ -325,7 +355,7 @@ bool ScreenOperations::removeScreen(ModelData & model, int index)
 
 bool ScreenOperations::moveScreen(ModelData & model, int from, int to)
 {
-  const int count = model.getCustomScreensCount();
+  const int count = screenCount(model);
   if (from == to || from < 0 || to < 0 || from >= count || to >= count)
     return false;
 

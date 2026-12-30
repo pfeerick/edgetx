@@ -20,400 +20,230 @@
  */
 
 #include "colorcustomscreens.h"
-#include "customisation_data.h"
 #include "appdata.h"
+#include "compounditemmodels.h"
+#include "filtereditemmodels.h"
+#include "radiothemes.h"
+#include "widgetscripts.h"
 
-#include <yaml-cpp/yaml.h>
+#include <QComboBox>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTabWidget>
 
-#include <QImage>
-#include <QFile>
-#include <QString>
-#include <QStringList>
+namespace {
 
-#include <string>
-#include <sstream>
+constexpr int VIEW_WIDTH {480};
 
-
-//  used to screen out raw data that cannot be displayed in a user meaningful format at this time TODO remove
-#define SHOW_RAW_INFO  (1==0)
-
-UserInterfacePanel::UserInterfacePanel(QWidget * parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware):
-  ModelPanel(parent, model, generalSettings, firmware)
+QSize screenSize(Firmware * firmware)
 {
-  Board::Type board = firmware->getBoard();
-
-  QString sdPath = QString(g.profile[g.id()].sdPath()).trimmed();
-
-  grid = new QGridLayout(this);
-
-  int col = 0;
-  int row = 0;
-
-  std::string themeName = tr("Information unavailable").toStdString();
-  std::string themeAuthor = "";
-  std::string themeInfo = "";
-  std::string themeFolder = "";
-
-  QString selTheme = QString();
-
-  QFile f(sdPath % "/THEMES/selectedtheme.txt");
-
-  if (f.exists()) {
-    if (f.open(QFile::ReadOnly | QFile::Text)) {
-      QTextStream in(&f);
-      if (in.status() == QTextStream::Ok) {
-        selTheme = in.readLine();
-        if (!(in.status() == QTextStream::Ok)) {
-          selTheme = QString();
-        }
-      }
-      f.close();
-    }
-  }
-
-  if (!selTheme.isEmpty()) {
-    QStringList strl = selTheme.split("/");
-    if (strl.size() >= 3) {
-      themeFolder = "/THEMES/" + strl.at(2).toStdString();
-      themeName = strl.at(2).toStdString();
-    }
-
-    QString selThemeDetails(sdPath % selTheme);
-
-    if (QFile(selThemeDetails).exists()) {
-
-      try {
-        YAML::Node node = YAML::LoadFile(selThemeDetails.toStdString());
-
-        if (node["summary"]) {
-          const auto &summary = node["summary"];
-          if (summary.IsMap()) {
-            if (summary["name"].IsScalar())
-              themeName = summary["name"].as<std::string>();
-            if (summary["author"].IsScalar())
-              themeAuthor = summary["author"].as<std::string>();
-            if (summary["info"].IsScalar())
-              themeInfo = summary["info"].as<std::string>();
-          }
-        }
-      } catch(const std::runtime_error& e) {
-          QMessageBox::warning(this, CPN_STR_APP_NAME, tr("Cannot load %1").arg(selThemeDetails) + ":\n" + QString(e.what()));
-      }
-
-    }
-  }
-
-  addGridBlankRow(grid, row);
-
-  col = 0;
-  addGridLabel(grid, tr("Theme"), row, col++);
-  addGridLabel(grid, themeName.c_str(), row++, col++);
-
-  col = 0;
-  addGridLabel(grid, tr("Author"), row, col++);
-  addGridLabel(grid, themeAuthor.c_str(), row++, col++);
-
-  col = 0;
-  addGridLabel(grid, tr("Information"), row, col++);
-  addGridLabel(grid, themeInfo.c_str(), row++, col++);
-
-  col = 0;
-  addGridBlankRow(grid, row);
-  addGridLabel(grid, "", row, col++);
-
-  QLabel * img = new QLabel(this);
-  QString path = sdPath + themeFolder.c_str() + "/logo.png";
-  QFile fimg(path);
-  if (fimg.exists()) {
-    QImage image(path);
-    if (!image.isNull()) {
-      img->setText("");
-      img->setFixedSize(QSize(Boards::getCapability(board, Board::LcdWidth) / 2,
-                              Boards::getCapability(board, Board::LcdHeight) / 2));
-      img->setPixmap(QPixmap::fromImage(image.scaled(Boards::getCapability(board, Board::LcdWidth) / 2,
-                                                     Boards::getCapability(board, Board::LcdHeight) / 2)));
-    }
-
-    grid->addWidget(img, row++, col++);
-  }
-
-  col = 0;
-  addGridBlankRow(grid, row);
-  addGridLabel(grid, tr("Top Bar"), row, col++);
-
-  int widgetdetailsrow = row;
-  int widgetdetailscol = col + 1;
-  int firstenabledbtn = -1;
-
-  QGridLayout * tbgrid = new QGridLayout();
-
-  const int zones = firmware->getCapability(TopBarZones);
-  int usedzones = 0;
-
-  for (int i = 0; i < zones; i++) {
-    if (usedzones >= zones) break;
-    usedzones += model.topbarWidgetWidth[i];
-    ZonePersistentData & zpd = model.topBarData.zones[i];
-    QPushButton * btn = new QPushButton(zpd.widgetName.c_str(), this);
-    btn->setProperty("index", i);
-    btn->setFixedSize(QSize(180, 50));
-    widgetbtns.append(btn);
-
-    if (zpd.widgetName[0] != '\0' && SHOW_RAW_INFO) {
-      if (firstenabledbtn < 0)
-        firstenabledbtn = i;
-
-      QFrame * wgt = new QFrame();
-      wgt->setFrameStyle(QFrame::StyledPanel);
-      wgt->setFrameShadow(QFrame::Plain);
-      wgt->setVisible(false);
-      optswidgets.append(wgt);
-
-      QGridLayout * layout = new QGridLayout(wgt);  // must be owned by QWidget so visibility can be set
-      layout->addLayout(addOptionsLayout<WidgetPersistentData>(zpd.widgetData, MAX_WIDGET_OPTIONS, zpd.widgetName.c_str()), 0, 0);
-      optsgrids.append(layout);
-
-      connect(btn, &QPushButton::clicked, this, [&]() {
-        bool ok;
-        int idx = sender()->property("index").toInt(&ok);
-        if (ok) {
-          if (currindex >= 0) {
-            optswidgets.at(currindex)->setVisible(false);
-          }
-          optswidgets.at(idx)->setVisible(true);
-          currindex = idx;
-        }
-      });
-    }
-    else if (SHOW_RAW_INFO) {
-      btn->setEnabled(false);
-    }
-
-    div_t posn = div(i, MAX_TOPBAR_ZONES);
-    tbgrid->addWidget(btn, posn.quot, posn.rem);
-  }
-
-  grid->addLayout(tbgrid, row++, col++, Qt::AlignTop);
-
-  addGridBlankRow(grid, row);
-
-  col  = 0;
-
-  //  the grid must be fully built for the rowspan to work as required
-  foreach (QWidget * wgt, optswidgets) {
-    grid->addWidget(wgt, widgetdetailsrow, widgetdetailscol, 3, Qt::AlignTop);
-  }
-
-  addHSpring(grid, grid->columnCount(), 0);
-  addVSpring(grid, 0, grid->rowCount());
-  disableMouseScrolling();
-
-  if (firstenabledbtn >= 0)
-    widgetbtns.at(firstenabledbtn)->click();
+  const Board::Type board = firmware->getBoard();
+  const QSize lcd(Boards::getCapability(board, Board::LcdWidth), Boards::getCapability(board, Board::LcdHeight));
+  return lcd.scaled(VIEW_WIDTH, VIEW_WIDTH * 2 / 3, Qt::KeepAspectRatio);
 }
 
-UserInterfacePanel::~UserInterfacePanel()
+}  // namespace
+
+/*
+    UserInterfacePanel
+*/
+
+UserInterfacePanel::UserInterfacePanel(QWidget * parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware,
+                                       const ScreenEditorContext & context):
+  ModelPanel(parent, model, generalSettings, firmware)
 {
-  foreach (QGridLayout * grid, optsgrids) {
-    delete grid;
+  QVBoxLayout * layout = new QVBoxLayout(this);
+  layout->addWidget(new QLabel(QString("<b>%1</b>").arg(tr("Top Bar")), this));
+
+  editor = new ScreenWidgetsEditor(this, context, QSize(std::max(VIEW_WIDTH, zones() * 100), 44));
+  width = new QComboBox(this);
+  editor->addZoneSetting(tr("Width"), width);
+  layout->addWidget(editor);
+
+  connect(width, &QComboBox::activated, this, &UserInterfacePanel::onWidthChosen);
+  connect(editor, &ScreenWidgetsEditor::currentChanged, this, &UserInterfacePanel::updateWidth);
+  connect(editor, &ScreenWidgetsEditor::modified, this, &UserInterfacePanel::modified);
+  connect(editor, &ScreenWidgetsEditor::rebuilt, this, [=]() { disableMouseScrolling(); });
+
+  update();
+}
+
+int UserInterfacePanel::zones() const
+{
+  return firmware->getCapability(TopBarZones);
+}
+
+QVector<int> UserInterfacePanel::widths() const
+{
+  QVector<int> list;
+  for (int i = 0; i < zones(); i++)
+    list << model->topbarWidgetWidth[i];
+  return list;
+}
+
+void UserInterfacePanel::update()
+{
+  QVector<QRect> rects;
+  int used = 0;
+  for (int width : widths()) {
+    width = std::min(width, zones() - used);
+    if (width <= 0)
+      break;
+    rects << QRect(used, 0, width, 1);
+    used += width;
   }
-  foreach (QFrame * wgt, optswidgets) {
-    delete wgt;
+
+  editor->setZones(model->topBarData.zones, rects, QSize(zones(), 1));
+  updateWidth();
+  disableMouseScrolling();
+}
+
+void UserInterfacePanel::updateWidth()
+{
+  const int index = editor->current();
+  if (index < 0)
+    return;
+
+  int available = zones();
+  for (int i = 0; i < index; i++)
+    available -= model->topbarWidgetWidth[i];
+
+  width->clear();
+  for (int i = 1; i <= available; i++)
+    width->addItem(QString::number(i), i);
+  width->setCurrentIndex(width->findData(model->topbarWidgetWidth[index]));
+}
+
+void UserInterfacePanel::onWidthChosen()
+{
+  const QVector<int> before = widths();
+  const QVector<int> after = ScreenOperations::topBarWidths(before, zones(), editor->current(), width->currentData().toInt());
+  if (after == before)
+    return;
+
+  int lost = 0;
+  for (int i = 0; i < after.size(); i++) {
+    if (after.at(i) == 0 && !model->topBarData.zones[i].isEmpty())
+      lost++;
   }
-  foreach (QPushButton * btn, widgetbtns) {
-    delete btn;
+
+  if (lost > 0 && QMessageBox::question(this, CPN_STR_APP_NAME, tr("%n widget(s) will be removed as there is no space left. Continue?", nullptr, lost)) != QMessageBox::Yes) {
+    updateWidth();
+    return;
   }
+
+  ScreenOperations::setTopBarWidths(*model, after);
+  update();
+  emit modified();
 }
 
 /*
     CustomScreenPanel
 */
 
-CustomScreenPanel::CustomScreenPanel(QWidget * parent, ModelData & model, int index, GeneralSettings & generalSettings, Firmware * firmware):
-  ModelPanel(parent, model, generalSettings, firmware)
+CustomScreenPanel::CustomScreenPanel(QWidget * parent, ModelData & model, int index, GeneralSettings & generalSettings, Firmware * firmware,
+                                     const ScreenEditorContext & context):
+  ModelPanel(parent, model, generalSettings, firmware),
+  screen(model.customScreens.customScreenData[index])
 {
-  Board::Type board = firmware->getBoard();
-  RadioLayout::CustomScreens & scrns = model.customScreens;
+  QHBoxLayout * layout = new QHBoxLayout(this);
+  layout->setSpacing(24);
 
-  grid = new QGridLayout(this);
+  QVBoxLayout * left = new QVBoxLayout();
+  QFormLayout * form = new QFormLayout();
 
-  int col = 0;
-  int row = 0;
+  layoutCombo = new QComboBox(this);
+  layoutCombo->setIconSize(QSize(48, 32));
+  for (const auto & def : ScreenDefinitions::layouts()) {
+    const QString id = QString::fromStdString(def.id);
+    layoutCombo->addItem(QIcon(QString(":/layouts/mask_%1.png").arg(id.toLower())), def.name, id);
+  }
+  form->addRow(tr("Layout"), layoutCombo);
+  left->addLayout(form);
 
-  addGridBlankRow(grid, row);
-  addGridLabel(grid, tr("Layout:"), row, col++);
+  options = new ScreenOptionsEditor(this, context);
+  left->addWidget(options);
+  left->addStretch();
+  layout->addLayout(left);
 
-  //  currently no point continuing if no layout but will change if editing becomes possible
-  if (model.customScreens.customScreenData[index].layoutId.empty()) {
-    addGridLabel(grid, tr("None"), row, col);
-    addHSpring(grid, grid->columnCount(), 0);
-    addVSpring(grid, 0, grid->rowCount());
+  QVBoxLayout * right = new QVBoxLayout();
+  note = new QLabel(tr("This layout is not known, so its widgets cannot be shown. They are kept."), this);
+  right->addWidget(note);
+  editor = new ScreenWidgetsEditor(this, context, screenSize(firmware));
+  right->addWidget(editor);
+  right->addStretch();
+  layout->addLayout(right);
+  layout->addStretch();
+
+  connect(layoutCombo, &QComboBox::activated, this, &CustomScreenPanel::onLayoutChosen);
+  connect(options, &ScreenOptionsEditor::optionChanged, this, &CustomScreenPanel::onOptionChanged);
+  connect(editor, &ScreenWidgetsEditor::modified, this, &CustomScreenPanel::modified);
+  connect(editor, &ScreenWidgetsEditor::rebuilt, this, [=]() { disableMouseScrolling(); });
+
+  update();
+}
+
+void CustomScreenPanel::update()
+{
+  const LayoutDefinition def = ScreenDefinitions::layout(screen.layoutId);
+  const QString id = QString::fromStdString(screen.layoutId);
+
+  if (layoutCombo->findData(id) < 0)
+    layoutCombo->addItem(id, id);
+  layoutCombo->setCurrentIndex(layoutCombo->findData(id));
+
+  options->setOptions(def.options, screen.layoutPersistentData.options);
+  note->setVisible(!def.isValid());
+  editor->setVisible(def.isValid());
+  updateZones(def);
+  disableMouseScrolling();
+}
+
+void CustomScreenPanel::updateZones(const LayoutDefinition & layout)
+{
+  constexpr int units = LayoutDefinition::ZONE_UNITS;
+  QVector<QRect> rects = layout.zones;
+
+  const ZoneOptionValueTyped & mirror = screen.layoutPersistentData.options[LAYOUT_OPTION_MIRRORED];
+  if (!layout.options.isEmpty() && mirror.type == ZOV_Bool && mirror.value.boolValue) {
+    for (QRect & rect : rects)
+      rect.moveLeft(units - rect.x() - rect.width());
+  }
+
+  editor->setZones(screen.layoutPersistentData.zones, rects, QSize(units, units));
+}
+
+void CustomScreenPanel::onLayoutChosen()
+{
+  const std::string id = layoutCombo->currentData().toString().toStdString();
+  const LayoutDefinition def = ScreenDefinitions::layout(id);
+  if (id == screen.layoutId || !def.isValid())
+    return;
+
+  const int lost = ScreenOperations::widgetsLost(screen, def);
+  if (lost > 0 && QMessageBox::question(this, CPN_STR_APP_NAME, tr("%n widget(s) will be removed as this layout has fewer zones. Continue?", nullptr, lost)) != QMessageBox::Yes) {
+    layoutCombo->setCurrentIndex(layoutCombo->findData(QString::fromStdString(screen.layoutId)));
     return;
   }
 
-  QLabel * img = new QLabel(this);
-
-  QString path(QString(":/layouts/mask_%1.png").arg(QString(scrns.customScreenData[index].layoutId.c_str()).toLower()));
-  QFile f(path);
-
-  if (f.exists()) {
-    QImage image(path);
-    if (!image.isNull()) {
-      img->setFixedSize(QSize(Boards::getCapability(board, Board::LcdWidth) / 5,
-                              Boards::getCapability(board, Board::LcdHeight) / 5));
-      img->setPixmap(QPixmap::fromImage(image.scaled(Boards::getCapability(board, Board::LcdWidth) / 5,
-                                                     Boards::getCapability(board, Board::LcdHeight) / 5)));
-    }
-  }
-
-  grid->addWidget(img, row++, col++);
-
-  LayoutPersistentData & lpd = scrns.customScreenData[index].layoutPersistentData;
-
-  addGridBlankRow(grid, row);
-
-  col = 0;
-  addGridLabel(grid, tr("Widgets:"), row, col++);
-
-  int widgetdetailsrow = row;
-  int widgetdetailscol = col + 1;
-  int firstenabledbtn = -1;
-
-  QGridLayout * tbgrid = new QGridLayout();
-
-  for (int i = 0; i < MAX_LAYOUT_ZONES; i++) {
-    ZonePersistentData & zpd = lpd.zones[i];
-    QPushButton * btn = new QPushButton(zpd.widgetName.c_str(), this);
-    btn->setProperty("index", i);
-    btn->setFixedSize(QSize(180, 50));
-    widgetbtns.append(btn);
-
-    if (zpd.widgetName[0] != '\0' && SHOW_RAW_INFO) {
-      if (firstenabledbtn < 0)
-        firstenabledbtn = i;
-
-      QFrame * wgt = new QFrame();
-      wgt->setFrameStyle(QFrame::StyledPanel);
-      wgt->setFrameShadow(QFrame::Plain);
-      wgt->setVisible(false);
-      optswidgets.append(wgt);
-
-      QGridLayout * layout = new QGridLayout(wgt);  // must be owned by QWidget so visibility can be set
-      layout->addLayout(addOptionsLayout<WidgetPersistentData>(zpd.widgetData, MAX_WIDGET_OPTIONS, zpd.widgetName.c_str()), 0, 0, Qt::AlignTop);
-      optsgrids.append(layout);
-
-      connect(btn, &QPushButton::clicked, this, [&]() {
-        bool ok;
-        int idx = sender()->property("index").toInt(&ok);
-        if (ok) {
-          if (currindex >= 0) {
-            optswidgets.at(currindex)->setVisible(false);
-          }
-          optswidgets.at(idx)->setVisible(true);
-          currindex = idx;
-        }
-      });
-    }
-    else if (SHOW_RAW_INFO) {
-      btn->setEnabled(false);
-    }
-
-    div_t posn = div(i, MAX_LAYOUT_ZONES / 2);
-    tbgrid->addWidget(btn, posn.quot, posn.rem);
-  }
-
-  grid->addLayout(tbgrid, row++, col++, Qt::AlignTop);
-
-  addGridBlankRow(grid, row);
-
-  //  Note: options are defined by each layout but we do not have access to the definitions yet!
-  //        We assumed the first five to be the common options and the description of any extras is unknown
-
-  int cnt = SHOW_RAW_INFO ? MAX_LAYOUT_OPTIONS : LAYOUT_OPTION_LAST_DEFAULT + 1;
-
-  for (int i = 0; i < cnt; i++) {
-    QString str;
-    switch(i) {
-      case LAYOUT_OPTION_TOPBAR:
-        str = tr("Top bar");
-        break;
-      case LAYOUT_OPTION_FM:
-        str = tr("%1 mode").arg(Boards::getRadioModeString(firmware->getBoard()));
-        break;
-      case LAYOUT_OPTION_SLIDERS:
-        str = tr("Sliders");
-        break;
-      case LAYOUT_OPTION_TRIMS:
-        str = tr("Trims");
-        break;
-      case LAYOUT_OPTION_MIRRORED:
-        str = tr("Mirror");
-        break;
-      default:
-        str = tr("Option #%1").arg(i + 1);
-    }
-
-    col = 0;
-    addGridLabel(grid, str, row, col++);
-
-    QCheckBox *chk = nullptr;
-    QLabel *lbl = nullptr;
-
-    switch (lpd.options[i].type) {
-      case ZOV_Bool:
-        chk = new QCheckBox(this);
-        chk->setChecked(lpd.options[i].value.boolValue);
-        break;
-      case ZOV_Unsigned:
-        lbl = new QLabel(this);
-        lbl->setText(QString("%1").arg(lpd.options[i].value.unsignedValue));
-        break;
-      case ZOV_Signed:
-        lbl = new QLabel(this);
-        lbl->setText(QString("%1").arg(lpd.options[i].value.signedValue));
-        break;
-      case ZOV_String:
-        lbl = new QLabel(this);
-        lbl->setText(lpd.options[i].value.stringValue.c_str());
-        break;
-      default:
-        lbl = new QLabel(this);
-        lbl->setText(QString("%1").arg(lpd.options[i].value.unsignedValue));
-    }
-
-    if (chk) {
-      chk->setEnabled(false);
-      grid->addWidget(chk, row++, col++);
-    }
-    else {
-      grid->addWidget(lbl, row++, col++);
-    }
-  }
-
-  //  the grid must be fully built so the rowspan works
-  foreach (QWidget * wgt, optswidgets) {
-    grid->addWidget(wgt, widgetdetailsrow, widgetdetailscol, MAX_WIDGET_OPTIONS + 2/*title and column headings*/, Qt::AlignTop);
-  }
-
-  addHSpring(grid, grid->columnCount(), 0);
-  addVSpring(grid, 0, grid->rowCount());
-  disableMouseScrolling();
-
-  if (firstenabledbtn >= 0)
-    widgetbtns.at(firstenabledbtn)->click();
+  ScreenOperations::setLayout(screen, def);
+  update();
+  emit modified();
 }
 
-CustomScreenPanel::~CustomScreenPanel()
+void CustomScreenPanel::onOptionChanged(int index, const ZoneOptionValueTyped & value)
 {
-  foreach (QGridLayout * grid, optsgrids) {
-    delete grid;
-  }
-  foreach (QFrame * wgt, optswidgets) {
-    delete wgt;
-  }
-  foreach (QPushButton * btn, widgetbtns) {
-    delete btn;
-  }
+  ZoneOptionValueTyped & option = screen.layoutPersistentData.options[index];
+  option = value;
+
+  if (value.type == ZOV_Color)
+    update();  // a new color has to be added to the list
+  else if (index == LAYOUT_OPTION_MIRRORED)
+    updateZones(ScreenDefinitions::layout(screen.layoutId));
+  emit modified();
 }
 
 /*
@@ -421,114 +251,119 @@ CustomScreenPanel::~CustomScreenPanel()
 */
 
 ColorCustomScreensPanel::ColorCustomScreensPanel(QWidget * parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware,
-                                       CompoundItemModelFactory * sharedItemModels):
+                                                 CompoundItemModelFactory * sharedItemModels):
   ModelPanel(parent, model, generalSettings, firmware)
 {
-  grid = new QGridLayout(this);
+  context.model = &model;
+  context.generalSettings = &generalSettings;
+  // the radio doesn't offer inverted sources here
+  context.sources = new FilteredItemModel(sharedItemModels->getItemModel(AbstractItemModel::IMID_RawSource),
+                                          RawSource::NoneGroup | RawSource::PositiveGroup);
+  context.sdPath = g.profile[g.id()].sdPath().trimmed();
+  context.widgets = ScreenDefinitions::builtInWidgets(firmware);
+  WidgetScripts::add(context.sdPath, context.widgets);
+  context.themeColors = RadioTheme::selected(RadioTheme::list(context.sdPath), generalSettings.selectedTheme).colors;
+  context.timers = firmware->getCapability(Timers);
+
+  QVBoxLayout * layout = new QVBoxLayout(this);
+  QHBoxLayout * buttons = new QHBoxLayout();
+  const auto addAction = [&](const QString & text) {
+    QPushButton * button = new QPushButton(text, this);
+    button->setAutoDefault(false);
+    buttons->addWidget(button);
+    return button;
+  };
+  addButton = addAction(tr("Add view"));
+  leftButton = addAction(tr("Move left"));
+  rightButton = addAction(tr("Move right"));
+  removeButton = addAction(tr("Remove view"));
+  buttons->addStretch();
+  layout->addLayout(buttons);
+
   tabWidget = new QTabWidget(this);
+  layout->addWidget(tabWidget);
+  addPanel(new UserInterfacePanel(tabWidget, model, generalSettings, firmware, context), tr("User Interface"));
+  rebuildScreens(-1);
 
-  UserInterfacePanel * tab = new UserInterfacePanel(tabWidget, model, generalSettings, firmware);
-  tab->setProperty("index", 0);
-  tabWidget->addTab(tab, getTabName(0));
-  panels << tab;
-
-  for (int i = 0; i < MAX_CUSTOM_SCREENS; i++) {
-    CustomScreenPanel * tab = new CustomScreenPanel(tabWidget, model, i, generalSettings, firmware);
-    tab->setProperty("index", i + 1);
-    tabWidget->addTab(tab, getTabName(i + 1));
-    panels << tab;
-  }
-
-  grid->addWidget(tabWidget, 0, 0, 1, 1);
+  connect(tabWidget, &QTabWidget::currentChanged, this, &ColorCustomScreensPanel::updateButtons);
+  connect(addButton, &QPushButton::clicked, this, [=]() {
+    if (ScreenOperations::addScreen(*this->model)) {
+      rebuildScreens(ScreenOperations::screenCount(*this->model) - 1);
+      emit modified();
+    }
+  });
+  connect(leftButton, &QPushButton::clicked, this, [=]() { moveScreen(-1); });
+  connect(rightButton, &QPushButton::clicked, this, [=]() { moveScreen(1); });
+  connect(removeButton, &QPushButton::clicked, this, &ColorCustomScreensPanel::removeScreen);
+  // the lists of sources lose what is selected when the model changes
+  connect(context.sources, &FilteredItemModel::updateComplete, this, &ColorCustomScreensPanel::update);
 }
 
 ColorCustomScreensPanel::~ColorCustomScreensPanel()
 {
-  foreach (GenericPanel * pnl, panels) {
-    delete pnl;
+  // the editors use the list of sources until they are gone
+  tabWidget->disconnect(this);
+  delete tabWidget;
+  delete context.sources;
+}
+
+void ColorCustomScreensPanel::addPanel(GenericPanel * panel, const QString & title)
+{
+  tabWidget->addTab(panel, title);
+  connect(panel, &GenericPanel::modified, this, &ColorCustomScreensPanel::modified);
+}
+
+void ColorCustomScreensPanel::rebuildScreens(int current)
+{
+  while (tabWidget->count() > 1)
+    delete tabWidget->widget(1);
+
+  const int count = ScreenOperations::screenCount(*model);
+  for (int i = 0; i < count; i++)
+    addPanel(new CustomScreenPanel(tabWidget, *model, i, generalSettings, firmware, context), tr("Main View %1").arg(i + 1));
+
+  tabWidget->setCurrentIndex(current + 1);
+  updateButtons();
+}
+
+void ColorCustomScreensPanel::update()
+{
+  for (int i = 0; i < tabWidget->count(); i++)
+    static_cast<GenericPanel *>(tabWidget->widget(i))->update();
+}
+
+int ColorCustomScreensPanel::currentScreen() const
+{
+  return tabWidget->currentIndex() - 1;
+}
+
+void ColorCustomScreensPanel::updateButtons()
+{
+  const int count = ScreenOperations::screenCount(*model);
+  const int current = currentScreen();
+  addButton->setEnabled(count < MAX_CUSTOM_SCREENS);
+  leftButton->setEnabled(current > 0);
+  rightButton->setEnabled(current >= 0 && current < count - 1);
+  removeButton->setEnabled(current >= 0 && count > 1);
+}
+
+void ColorCustomScreensPanel::moveScreen(int step)
+{
+  const int current = currentScreen();
+  if (ScreenOperations::moveScreen(*model, current, current + step)) {
+    rebuildScreens(current + step);
+    emit modified();
   }
 }
 
-QString ColorCustomScreensPanel::getTabName(int index)
+void ColorCustomScreensPanel::removeScreen()
 {
-  if (index == 0)
-    return tr("User Interface");
-  else
-    return tr("Main View %1").arg(index);
-}
+  const int current = currentScreen();
+  if (QMessageBox::question(this, CPN_STR_APP_NAME, tr("Remove main view %1 and its widgets?").arg(current + 1)) != QMessageBox::Yes)
+    return;
 
-void addGridLine(QGridLayout * grid, int row, int col, int colspan)
-{
-  QFrame *line = new QFrame();
-  line->setFrameShape(QFrame::HLine);
-  line->setFrameShadow(QFrame::Sunken);
-  line->setLineWidth(1);
-  line->setMidLineWidth(0);
-  grid->addWidget(line, row, col, 1, colspan);
-}
-
-void addGridLabel(QGridLayout * grid, QString text, int row, int col, int colspan)
-{
-  QLabel * label = new QLabel();
-  label->setText(text);
-  grid->addWidget(label, row, col, 1, colspan, Qt::AlignTop);
-}
-
-void addGridBlankRow(QGridLayout * grid, int & row)
-{
-  addGridLabel(grid, QString(), row++, 0);
-}
-
-template <class T>
-QGridLayout * addOptionsLayout(T & persistentData, int optioncnt, QString title)
-{
-  QGridLayout * grid = new QGridLayout();
-
-  int row = 0;
-  int col = 0;
-
-  if (!title.isEmpty()) {
-    QLabel * label = new QLabel();
-    label->setFrameShape(QFrame::Panel);
-    label->setFrameShadow(QFrame::Plain);
-    label->setAlignment(Qt::AlignCenter);
-    label->setMinimumHeight(30);
-    label->setMaximumHeight(30);
-    label->setText(title);
-    grid->addWidget(label, row++, col, 1, 2, Qt::AlignTop);
+  if (ScreenOperations::removeScreen(*model, current)) {
+    rebuildScreens(std::min(current, ScreenOperations::screenCount(*model) - 1));
+    emit modified();
   }
-
-  addGridLabel(grid, "Option", row, col++);
-  //addGridLabel(grid, "Type", row, col++);
-  addGridLabel(grid, "Value", row++, col++);
-
-  for (int i = 0; i < optioncnt; i++) {
-    ZoneOptionValueTyped & zovt = persistentData.options[i];
-
-    int col = 0;
-    addGridLabel(grid, QString("#%1").arg(i + 1), row, col++);
-    //addGridLabel(grid, QString("%1:%2").arg(zovt.type).arg(zoneOptionValueEnumToString(zovt.type)), row, col++);
-    QString val;
-
-    switch (zovt.type) {
-      case ZOV_Bool:
-        val = QString("%1").arg(zovt.value.boolValue);
-        break;
-      case ZOV_Unsigned:
-        val = QString("%1").arg(zovt.value.unsignedValue);
-        break;
-      case ZOV_Signed:
-        val = QString("%1").arg(zovt.value.signedValue);
-        break;
-      case ZOV_String:
-        val = QString("%1").arg(zovt.value.stringValue);
-        break;
-      default:
-        val = QString("%1").arg(zovt.value.unsignedValue);
-    }
-
-    addGridLabel(grid, QString("%1").arg(val), row++, col++);
-  }
-
-  return grid;
 }
