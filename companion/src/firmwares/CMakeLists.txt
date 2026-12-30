@@ -33,6 +33,7 @@ set(${PROJECT_NAME}_NAMES
   sourcenumref
   telem_data
   timerdata
+  widgetscripts
   opentx/opentxinterface
   edgetx/edgetxinterface
   edgetx/yaml_calibdata
