@@ -1,13 +1,18 @@
-#define DATE    "@DATE@"
-#define TIME    "@TIME@"
 #define VERSION "@VERSION@"
 #define VERSION_PREFIX "@VERSION_PREFIX@"
 #define VERSION_SUFFIX "@VERSION_SUFFIX@"
 #cmakedefine VERSION_TAG "@VERSION_TAG@"
 #define CODENAME "@CODENAME@"
 
+// Composed in radio/src/CMakeLists.txt, see cmake/Version.cmake:
+// "pre-3.1.0-PR1234", "v3.1.0" or "v3.1.0-RM" (manufacturer build)
+#define VERSION_DISPLAY     "@VERSION_DISPLAY@"
+// VERSION_SUFFIX without the leading '-' ("" for tagged builds)
+#define VERSION_SUFFIX_NAME "@VERSION_SUFFIX_NAME@"
+
 #define VERSION_MAJOR     @VERSION_MAJOR@
 #define VERSION_MINOR     @VERSION_MINOR@
 #define VERSION_REVISION  @VERSION_REVISION@
-#define GIT_STR           "@GIT_STR@"
+// GIT_STR, DATE and TIME are in build_stamp.h, written at build time
+// (cmake/BuildStamp.cmake)
 #define BUILD_YEAR        "@BUILD_YEAR@"

@@ -141,6 +141,7 @@ struct TextFile {
 	( __SECONDS_INT__ <<  0u) )
 
 #include "stamp.h"
+#include "build_stamp.h"
 
 const char infoUf2File[] =
     "UF2 Bootloader " VERSION "\r\n"

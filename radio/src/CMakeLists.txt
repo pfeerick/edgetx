@@ -80,7 +80,41 @@ set(RTOS_DIR ${THIRDPARTY_DIR}/FreeRTOS)
 set(FATFS_DIR ${THIRDPARTY_DIR}/FatFs)
 set(RADIO_BIN_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
+# Manufacturer builds are marked in the version string
+set(FACTORY_RELEASE_TAG "")
+foreach(_release FRSKY:frsky JUMPER:jumper RADIOMASTER:RM IFLIGHT:IF TBS:tbs IMRC:imrc BETAFPV:betafpv)
+  string(REPLACE ":" ";" _release "${_release}")
+  list(GET _release 0 _option)
+  list(GET _release 1 _tag)
+  if(${_option}_RELEASE)
+    set(FACTORY_RELEASE_TAG "-${_tag}")
+    break()
+  endif()
+endforeach()
+
+# The version as shown on the radio, e.g. "pre-3.1.0-PR1234", "v3.1.0" or
+# "v3.1.0-RM", see cmake/Version.cmake
+if(VERSION_TAG)
+  set(VERSION_DISPLAY "${VERSION_TAG}${FACTORY_RELEASE_TAG}")
+else()
+  set(VERSION_DISPLAY "${VERSION_PREFIX}${VERSION}${FACTORY_RELEASE_TAG}${VERSION_SUFFIX}")
+endif()
+string(REGEX REPLACE "^-" "" VERSION_SUFFIX_NAME "${VERSION_SUFFIX}")
+
 configure_file(stamp.h.in stamp.h @ONLY)
+
+# GIT_STR, DATE and TIME, rewritten at build time when the sources change
+set(BUILD_STAMP_H ${CMAKE_CURRENT_BINARY_DIR}/build_stamp.h)
+set(BUILD_STAMP_COMMAND ${CMAKE_COMMAND}
+  -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DOUTPUT=${BUILD_STAMP_H}
+  -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
+  -P ${PROJECT_SOURCE_DIR}/cmake/BuildStamp.cmake)
+execute_process(COMMAND ${BUILD_STAMP_COMMAND})
+add_custom_target(build_stamp
+  COMMAND ${BUILD_STAMP_COMMAND}
+  BYPRODUCTS ${BUILD_STAMP_H}
+  VERBATIM)
+set(RADIO_DEPENDENCIES ${RADIO_DEPENDENCIES} build_stamp)
 
 if(PCB STREQUAL X12S OR PCB STREQUAL X10)
   include(targets/horus/CMakeLists.txt)
@@ -828,17 +862,11 @@ add_custom_command(
   )
 
 if(FIRMWARE_FORMAT_UF2)
-  if(VERSION_TAG)
-    set(UF2_VERSION_STRING "edgetx-${VERSION_TAG} (${GIT_STR})")
-  else()
-    set(UF2_VERSION_STRING "edgetx-${VERSION_PREFIX}${VERSION}${VERSION_SUFFIX} (${GIT_STR})")
-  endif()
-
   add_custom_command(
     TARGET firmware POST_BUILD
     COMMAND ${PYTHON_EXECUTABLE} ${RADIO_DIRECTORY}/util/elf2uf2.py
         --reboot auto --device "${FLAVOUR}"
-        --version "${UF2_VERSION_STRING}"
+        --version-symbol firmware_version
         -i firmware.elf firmware.uf2
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     VERBATIM

@@ -191,6 +191,18 @@ class ELFReader:
             total_size += size
         return total_size
 
+    def read_symbol(self, name: str) -> Optional[bytes]:
+        symtab = self.elf.get_section_by_name(".symtab")
+        if symtab is None:
+            return None
+        symbols = symtab.get_symbol_by_name(name)
+        if not symbols:
+            return None
+        symbol = symbols[0]
+        section = self.elf.get_section(symbol["st_shndx"])
+        offset = symbol["st_value"] - section["sh_addr"]
+        return section.data()[offset : offset + symbol["st_size"]]
+
     def get_section(self, name: str) -> tuple[int, int]:
         section = self.elf.get_section_by_name(name)
         if section is not None:
@@ -282,11 +294,30 @@ def elf_to_uf2(args: argparse.Namespace) -> None:
                 flags=1,
             )
 
+    version = args.version
+    if args.version_symbol:
+        version = version_from_symbol(reader, args.version_symbol, args.device)
+        print(f"Version: {version}")
+
     uf2 = UF2Writer(
-        args.output, family=args.family, device=args.device, version=args.version
+        args.output, family=args.family, device=args.device, version=version
     )
     write_uf2(reader, uf2, insert_block)
     print(f"Blocks written: {uf2.blockno}")
+
+
+def version_from_symbol(reader: ELFReader, name: str, device: str) -> str:
+    # fw_version_t (radio/src/fw_version.h) starts with the NUL-padded string
+    # "edgetx-<flavour>-<version> (<git hash>)"; the UF2 version tag has it
+    # without the flavour, which is in the device tag
+    data = reader.read_symbol(name)
+    if data is None:
+        raise ValueError(f"symbol {name} not found")
+    text = data.split(b"\x00", 1)[0].decode("utf-8")
+    prefix = f"edgetx-{device}-"
+    if device and text.startswith(prefix):
+        text = "edgetx-" + text[len(prefix) :]
+    return text
 
 
 def parse_reboot_arg(arg: str) -> tuple[int, int, int] | Literal["auto"]:
@@ -313,6 +344,10 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--device", default="", help="UF2 device description")
     parser.add_argument("--version", default="", help="UF2 firmware version")
+    parser.add_argument(
+        "--version-symbol",
+        help="read the UF2 firmware version from this fw_version_t symbol",
+    )
     parser.add_argument(
         "--reboot",
         type=parse_reboot_arg,

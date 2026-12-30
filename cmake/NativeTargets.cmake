@@ -41,6 +41,12 @@ add_custom_target(tests-radio
   DEPENDS gtests-radio
 )
 
+# how the build environment becomes the version (cmake/Version.cmake)
+add_custom_target(tests-version
+  COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/cmake/tests/TestVersion.cmake
+)
+add_dependencies(tests-radio tests-version)
+
 if(Qt6Core_FOUND AND NOT DISABLE_COMPANION)
   add_subdirectory(${COMPANION_SRC_DIRECTORY})
   add_custom_target(tests-companion

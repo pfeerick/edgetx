@@ -24,10 +24,13 @@
 
 #define ABOUT_INDENT 6
 
+// fixed size, so that the version suffix does not change the firmware layout
+#define ABOUT_VERSION_1_SIZE 48
+
 #if defined(VERSION_TAG)
-const char ABOUT_VERSION_1[] = "EdgeTX " "\"" CODENAME "\"" " (" VERSION_TAG ")";
+const char ABOUT_VERSION_1[ABOUT_VERSION_1_SIZE] = "EdgeTX " "\"" CODENAME "\"" " (" VERSION_DISPLAY ")";
 #else
-const char ABOUT_VERSION_1[] = "EdgeTX " "(" VERSION_PREFIX VERSION VERSION_SUFFIX ")";
+const char ABOUT_VERSION_1[ABOUT_VERSION_1_SIZE] = "EdgeTX (" VERSION_DISPLAY ")";
 #endif
 const char ABOUT_VERSION_2[] = "Copyright (C) " BUILD_YEAR " EdgeTX";
 const char ABOUT_VERSION_3[] = "https://edgetx.org";

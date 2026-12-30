@@ -541,7 +541,9 @@ bool FirmwareInterface::parseBootloaderInfo(const QByteArray &data, QString &fla
   }
 
   // boot_version "edgetx-<flavour>-<version> (<git hash>)", at the start of
-  // the bootloader's .text (radio/src/stamp.cpp). Flavours contain no '-'.
+  // the bootloader's .text (radio/src/stamp.cpp). Newer bootloaders pad it
+  // with NULs and follow it with the rest of fw_version_t
+  // (radio/src/fw_version.h). Flavours contain no '-'.
   const QByteArray versionMark("edgetx-");
   idx = data.indexOf(versionMark);
   if (idx >= 0) {
