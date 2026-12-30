@@ -25,6 +25,7 @@ set(${PROJECT_NAME}_NAMES
   output_data
   radiodata
   radiodataconversionstate
+  radiothemes
   rawsource
   rawswitch
   screendefinitions
