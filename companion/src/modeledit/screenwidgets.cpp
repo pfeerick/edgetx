@@ -41,6 +41,13 @@ namespace {
 constexpr unsigned int RGB_COLOR {0x80000000};
 constexpr unsigned int OTHER_COLOR {0xFFFFFFFF};
 
+constexpr int FRAME_ALPHA {110};
+
+QString cssColor(const QColor & c, int alpha)
+{
+  return QString("rgba(%1, %2, %3, %4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(alpha);
+}
+
 QIcon colorIcon(QRgb rgb)
 {
   QPixmap pixmap(16, 16);
@@ -335,16 +342,44 @@ void ScreenZonesView::setZones(const QVector<QRect> & rects, const ScreenPicture
   if (current() < 0 && !buttons.isEmpty())
     setCurrent(0);
 
+  updateTopBarButtons();
   placeButtons();
   update();
 }
 
+void ScreenZonesView::updateTopBarButtons()
+{
+  const auto & widgets = picture.topBarWidgets;
+
+  while (topBarButtons.size() > widgets.size())
+    delete topBarButtons.takeLast();
+
+  while (topBarButtons.size() < widgets.size()) {
+    const int index = topBarButtons.size();
+    QPushButton * button = new QPushButton(this);
+    button->setAutoDefault(false);
+    button->setFocusPolicy(Qt::NoFocus);
+    button->setCursor(Qt::PointingHandCursor);
+    connect(button, &QPushButton::clicked, this, [=]() { emit topBarClicked(index); });
+    topBarButtons << button;
+    button->show();
+  }
+
+  const QColor frame = picture.color(ScreenPicture::COLOR_PRIMARY2);
+  for (int i = 0; i < topBarButtons.size(); i++) {
+    const QString name = widgets.at(i).second.isEmpty() ? tr("None") : widgets.at(i).second;
+    const QString text = tr("Top bar widget %1: %2. Click to edit").arg(i + 1).arg(name);
+    topBarButtons.at(i)->setStyleSheet(QString("QPushButton { border: 1px solid %1; background: transparent; }"
+                                               "QPushButton:hover { border-color: %2; }")
+                                       .arg(cssColor(frame, FRAME_ALPHA), cssColor(frame, 255)));
+    topBarButtons.at(i)->setToolTip(text);
+    topBarButtons.at(i)->setAccessibleName(text);
+  }
+}
+
 void ScreenZonesView::styleButton(QPushButton * button, bool used)
 {
-  const auto css = [&](int index, int alpha) {
-    const QColor c = picture.color(index);
-    return QString("rgba(%1, %2, %3, %4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(alpha);
-  };
+  const auto css = [&](int index, int alpha) { return cssColor(picture.color(index), alpha); };
   // on the bar as the radio writes there, on a view so that it can be read on any background
   const bool bar = picture.topBarOnly;
   const int text = bar ? ScreenPicture::COLOR_PRIMARY2 : ScreenPicture::COLOR_PRIMARY1;
@@ -353,7 +388,7 @@ void ScreenZonesView::styleButton(QPushButton * button, bool used)
   button->setStyleSheet(QString("QPushButton { border: 1px solid %1; background: %2; color: %3; }"
                                 "QPushButton:checked { border: 3px solid %4; font-weight: bold; }"
                                 "QPushButton:focus { background: %5; }")
-                        .arg(css(text, 110), css(fill, used ? 190 : 0), css(text, 255), css(chosen, 255), css(fill, used ? 230 : 60)));
+                        .arg(css(text, FRAME_ALPHA), css(fill, used ? 190 : 0), css(text, 255), css(chosen, 255), css(fill, used ? 230 : 60)));
 }
 
 void ScreenZonesView::setText(int index, const QString & text)
@@ -397,16 +432,21 @@ void ScreenZonesView::resizeEvent(QResizeEvent * event)
 
 void ScreenZonesView::placeButtons()
 {
+  for (int i = 0; i < buttons.size(); i++)
+    buttons.at(i)->setGeometry(scaled(rects.at(i)));
+  for (int i = 0; i < topBarButtons.size(); i++)
+    topBarButtons.at(i)->setGeometry(scaled(picture.topBarWidgets.at(i).first));
+}
+
+QRect ScreenZonesView::scaled(const QRect & r) const
+{
   const QSize extent = picture.size();
-  for (int i = 0; i < buttons.size(); i++) {
-    const QRect & r = rects.at(i);
-    // from the edges, so that no gaps are left by rounding
-    const int x1 = r.x() * width() / extent.width();
-    const int y1 = r.y() * height() / extent.height();
-    const int x2 = (r.x() + r.width()) * width() / extent.width();
-    const int y2 = (r.y() + r.height()) * height() / extent.height();
-    buttons.at(i)->setGeometry(x1, y1, x2 - x1, y2 - y1);
-  }
+  // from the edges, so that no gaps are left by rounding
+  const int x1 = r.x() * width() / extent.width();
+  const int y1 = r.y() * height() / extent.height();
+  const int x2 = (r.x() + r.width()) * width() / extent.width();
+  const int y2 = (r.y() + r.height()) * height() / extent.height();
+  return QRect(x1, y1, x2 - x1, y2 - y1);
 }
 
 /*
@@ -445,6 +485,7 @@ ScreenWidgetsEditor::ScreenWidgetsEditor(QWidget * parent, const ScreenEditorCon
     updateZone();
     emit currentChanged(index);
   });
+  connect(view, &ScreenZonesView::topBarClicked, this, &ScreenWidgetsEditor::topBarClicked);
   connect(widgetCombo, &QComboBox::activated, this, &ScreenWidgetsEditor::onWidgetChosen);
   connect(options, &ScreenOptionsEditor::optionChanged, this, &ScreenWidgetsEditor::onOptionChanged);
 }
@@ -467,6 +508,13 @@ void ScreenWidgetsEditor::setZones(ZonePersistentData * zones, const QVector<QRe
 int ScreenWidgetsEditor::current() const
 {
   return view->current();
+}
+
+void ScreenWidgetsEditor::setCurrent(int index)
+{
+  view->setCurrent(index);
+  updateZone();
+  emit currentChanged(current());
 }
 
 ZonePersistentData * ScreenWidgetsEditor::zone() const

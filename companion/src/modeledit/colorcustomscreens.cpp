@@ -112,6 +112,11 @@ void UserInterfacePanel::update()
   disableMouseScrolling();
 }
 
+void UserInterfacePanel::selectWidget(int index)
+{
+  editor->setCurrent(index);
+}
+
 void UserInterfacePanel::updateWidth()
 {
   const int index = editor->current();
@@ -193,6 +198,7 @@ CustomScreenPanel::CustomScreenPanel(QWidget * parent, ModelData & model, int in
   connect(layoutCombo, &QComboBox::activated, this, &CustomScreenPanel::onLayoutChosen);
   connect(options, &ScreenOptionsEditor::optionChanged, this, &CustomScreenPanel::onOptionChanged);
   connect(editor, &ScreenWidgetsEditor::modified, this, &CustomScreenPanel::modified);
+  connect(editor, &ScreenWidgetsEditor::topBarClicked, this, &CustomScreenPanel::topBarClicked);
   connect(editor, &ScreenWidgetsEditor::rebuilt, this, [=]() { disableMouseScrolling(); });
 
   update();
@@ -322,7 +328,8 @@ ColorCustomScreensPanel::ColorCustomScreensPanel(QWidget * parent, ModelData & m
 
   tabWidget = new QTabWidget(this);
   layout->addWidget(tabWidget);
-  addPanel(new UserInterfacePanel(tabWidget, model, generalSettings, firmware, context), tr("User Interface"));
+  userInterface = new UserInterfacePanel(tabWidget, model, generalSettings, firmware, context);
+  addPanel(userInterface, tr("User Interface"));
   rebuildScreens(-1);
 
   connect(tabWidget, &QTabWidget::currentChanged, this, &ColorCustomScreensPanel::updateButtons);
@@ -361,8 +368,14 @@ void ColorCustomScreensPanel::rebuildScreens(int current)
     delete tabWidget->widget(1);
 
   const int count = ScreenOperations::screenCount(*model);
-  for (int i = 0; i < count; i++)
-    addPanel(new CustomScreenPanel(tabWidget, *model, i, generalSettings, firmware, context), tr("Main View %1").arg(i + 1));
+  for (int i = 0; i < count; i++) {
+    CustomScreenPanel * panel = new CustomScreenPanel(tabWidget, *model, i, generalSettings, firmware, context);
+    connect(panel, &CustomScreenPanel::topBarClicked, this, [=](int index) {
+      tabWidget->setCurrentWidget(userInterface);
+      userInterface->selectWidget(index);
+    });
+    addPanel(panel, tr("Main View %1").arg(i + 1));
+  }
 
   tabWidget->setCurrentIndex(current + 1);
   updateButtons();

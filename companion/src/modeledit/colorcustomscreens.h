@@ -41,6 +41,7 @@ class UserInterfacePanel : public ModelPanel
                        const ScreenEditorContext & context);
 
     void update() override;
+    void selectWidget(int index);
 
   private:
     const ScreenEditorContext & context;
@@ -62,6 +63,9 @@ class CustomScreenPanel : public ModelPanel
                       const ScreenEditorContext & context);
 
     void update() override;
+
+  signals:
+    void topBarClicked(int index);
 
   protected:
     void showEvent(QShowEvent * event) override;
@@ -93,6 +97,7 @@ class ColorCustomScreensPanel : public ModelPanel
   private:
     ScreenEditorContext context;
     QTabWidget * tabWidget;
+    UserInterfacePanel * userInterface;
     QPushButton * addButton;
     QPushButton * leftButton;
     QPushButton * rightButton;

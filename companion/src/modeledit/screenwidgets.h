@@ -89,6 +89,7 @@ class ScreenZonesView : public QWidget
 
   signals:
     void currentChanged(int index);
+    void topBarClicked(int index);
 
   protected:
     void paintEvent(QPaintEvent * event) override;
@@ -97,10 +98,13 @@ class ScreenZonesView : public QWidget
   private:
     QButtonGroup * group;
     QVector<QPushButton *> buttons;
+    QVector<QPushButton *> topBarButtons;  // of a main view, they lead to the editor of the top bar
     QVector<QRect> rects;
     ScreenPicture picture;
 
     void placeButtons();
+    void updateTopBarButtons();
+    QRect scaled(const QRect & rect) const;
     void styleButton(QPushButton * button, bool used);
 };
 
@@ -114,12 +118,14 @@ class ScreenWidgetsEditor : public QWidget
 
     void setZones(ZonePersistentData * zones, const QVector<QRect> & rects, const ScreenPicture & picture);
     int current() const;
+    void setCurrent(int index);
     // adds a setting of the zone above those of its widget
     void addZoneSetting(const QString & label, QWidget * editor);
 
   signals:
     void currentChanged(int index);
     void rebuilt();  // there are new editors
+    void topBarClicked(int index);
     void modified();
 
   private:
