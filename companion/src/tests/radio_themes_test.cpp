@@ -69,3 +69,22 @@ TEST(RadioThemes, ListsThoseOfAnSdCard)
   EXPECT_EQ(RadioTheme::selected(themes, "Gone").name, "EdgeTX Default");
   EXPECT_EQ(RadioTheme::list("").size(), 1);
 }
+
+TEST(RadioThemes, FindsTheBackground)
+{
+  QTemporaryDir sd;
+  const QString folder = sd.path() + "/THEMES/";
+  const QSize lcd(480, 320);
+  RadioTheme theme = RadioTheme::builtIn();
+  EXPECT_EQ(theme.background(sd.path(), lcd), "");
+  EXPECT_EQ(theme.background("", lcd), "");
+
+  writeFile(folder + "EdgeTX/background.png", "x");
+  EXPECT_EQ(theme.background(sd.path(), lcd), folder + "EdgeTX/background.png");
+  theme.folder = folder + "a";
+  EXPECT_EQ(theme.background(sd.path(), lcd), folder + "EdgeTX/background.png");
+  writeFile(folder + "a/background.png", "x");
+  EXPECT_EQ(theme.background(sd.path(), lcd), folder + "a/background.png");
+  writeFile(folder + "a/background_480x320.png", "x");
+  EXPECT_EQ(theme.background(sd.path(), lcd), folder + "a/background_480x320.png");
+}

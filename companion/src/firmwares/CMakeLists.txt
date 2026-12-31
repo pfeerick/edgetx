@@ -29,6 +29,7 @@ set(${PROJECT_NAME}_NAMES
   rawsource
   rawswitch
   screendefinitions
+  screengeometry
   sensordata
   sourcenumref
   telem_data

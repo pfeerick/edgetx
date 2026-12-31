@@ -18,6 +18,7 @@ set(${PROJECT_NAME}_NAMES
   mixerslistwidget
   modeledit
   modeloptions
+  screenpicture
   screenwidgets
   setup_timer
   setup_module

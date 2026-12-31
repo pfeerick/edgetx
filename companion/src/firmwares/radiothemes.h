@@ -22,6 +22,7 @@
 #pragma once
 
 #include <QRgb>
+#include <QSize>
 #include <QString>
 #include <QVector>
 
@@ -33,6 +34,9 @@ struct RadioTheme
   QString info;
   QString folder;  // empty for the one that is part of the radio
   QVector<QRgb> colors;
+
+  // The file with the picture behind the main views, empty if there is none
+  QString background(const QString & sdPath, const QSize & lcd) const;
 
   static RadioTheme builtIn();
   static bool read(const QString & file, RadioTheme & theme);

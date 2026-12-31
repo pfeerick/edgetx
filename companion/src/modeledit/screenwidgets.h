@@ -22,6 +22,7 @@
 #pragma once
 
 #include "screendefinitions.h"
+#include "screenpicture.h"
 
 #include <QWidget>
 
@@ -41,10 +42,13 @@ struct ScreenEditorContext
   FilteredItemModel * switches = nullptr;
   QVector<WidgetDefinition> widgets;
   QVector<QRgb> themeColors;
+  QPixmap background;
   QString sdPath;
   int timers = 0;
 
   WidgetDefinition widget(const std::string & name) const;
+  QString title(const std::string & name) const;
+  QRgb color(unsigned int value) const;
 };
 
 // Edits a list of options of a layout or widget
@@ -77,8 +81,8 @@ class ScreenZonesView : public QWidget
   public:
     ScreenZonesView(QWidget * parent, const QSize & size);
 
-    // the rectangles are in units of the given extent
-    void setZones(const QVector<QRect> & rects, const QSize & extent);
+    // the rectangles are in pixels of the picture
+    void setZones(const QVector<QRect> & rects, const ScreenPicture & picture);
     void setText(int index, const QString & text);
     int current() const;
     void setCurrent(int index);
@@ -87,15 +91,17 @@ class ScreenZonesView : public QWidget
     void currentChanged(int index);
 
   protected:
+    void paintEvent(QPaintEvent * event) override;
     void resizeEvent(QResizeEvent * event) override;
 
   private:
     QButtonGroup * group;
     QVector<QPushButton *> buttons;
     QVector<QRect> rects;
-    QSize extent;
+    ScreenPicture picture;
 
     void placeButtons();
+    void styleButton(QPushButton * button, bool used);
 };
 
 // Chooses the widget of each zone and edits its options
@@ -106,7 +112,7 @@ class ScreenWidgetsEditor : public QWidget
   public:
     ScreenWidgetsEditor(QWidget * parent, const ScreenEditorContext & context, const QSize & viewSize);
 
-    void setZones(ZonePersistentData * zones, const QVector<QRect> & rects, const QSize & extent);
+    void setZones(ZonePersistentData * zones, const QVector<QRect> & rects, const ScreenPicture & picture);
     int current() const;
     // adds a setting of the zone above those of its widget
     void addZoneSetting(const QString & label, QWidget * editor);
@@ -128,7 +134,6 @@ class ScreenWidgetsEditor : public QWidget
     ScreenOptionsEditor * options;
 
     ZonePersistentData * zone() const;
-    QString title(const std::string & name) const;
     void updateZone();
     void onWidgetChosen();
     void onOptionChanged(int index, const ZoneOptionValueTyped & value);

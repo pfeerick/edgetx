@@ -37,12 +37,28 @@
 namespace {
 
 constexpr int VIEW_WIDTH {480};
+constexpr int VIEW_HEIGHT {400};
 
 QSize screenSize(Firmware * firmware)
 {
   const Board::Type board = firmware->getBoard();
   const QSize lcd(Boards::getCapability(board, Board::LcdWidth), Boards::getCapability(board, Board::LcdHeight));
-  return lcd.scaled(VIEW_WIDTH, VIEW_WIDTH * 2 / 3, Qt::KeepAspectRatio);
+  return lcd.scaled(VIEW_WIDTH, VIEW_HEIGHT, Qt::KeepAspectRatio);
+}
+
+QSize topBarSize(Firmware * firmware, int zones)
+{
+  const ScreenGeometry geometry = ScreenGeometry::topBarOnly(firmware->getBoard());
+  const int width = std::max(VIEW_WIDTH, (zones + 1) * 100);
+  return QSize(width, width * geometry.headerHeight / geometry.lcd.width());
+}
+
+ScreenPicture emptyPicture(const ScreenEditorContext & context)
+{
+  ScreenPicture picture;
+  picture.themeColors = context.themeColors;
+  picture.background = context.background;
+  return picture;
 }
 
 }  // namespace
@@ -53,12 +69,13 @@ QSize screenSize(Firmware * firmware)
 
 UserInterfacePanel::UserInterfacePanel(QWidget * parent, ModelData & model, GeneralSettings & generalSettings, Firmware * firmware,
                                        const ScreenEditorContext & context):
-  ModelPanel(parent, model, generalSettings, firmware)
+  ModelPanel(parent, model, generalSettings, firmware),
+  context(context)
 {
   QVBoxLayout * layout = new QVBoxLayout(this);
   layout->addWidget(new QLabel(QString("<b>%1</b>").arg(tr("Top Bar")), this));
 
-  editor = new ScreenWidgetsEditor(this, context, QSize(std::max(VIEW_WIDTH, zones() * 100), 44));
+  editor = new ScreenWidgetsEditor(this, context, topBarSize(firmware, zones()));
   width = new QComboBox(this);
   editor->addZoneSetting(tr("Width"), width);
   layout->addWidget(editor);
@@ -86,17 +103,11 @@ QVector<int> UserInterfacePanel::widths() const
 
 void UserInterfacePanel::update()
 {
-  QVector<QRect> rects;
-  int used = 0;
-  for (int width : widths()) {
-    width = std::min(width, zones() - used);
-    if (width <= 0)
-      break;
-    rects << QRect(used, 0, width, 1);
-    used += width;
-  }
+  ScreenPicture picture = emptyPicture(context);
+  picture.geometry = ScreenGeometry::topBarOnly(firmware->getBoard());
+  picture.topBarOnly = true;
 
-  editor->setZones(model->topBarData.zones, rects, QSize(zones(), 1));
+  editor->setZones(model->topBarData.zones, ScreenGeometry::topBarZones(firmware->getBoard(), *model), picture);
   updateWidth();
   disableMouseScrolling();
 }
@@ -147,6 +158,7 @@ void UserInterfacePanel::onWidthChosen()
 CustomScreenPanel::CustomScreenPanel(QWidget * parent, ModelData & model, int index, GeneralSettings & generalSettings, Firmware * firmware,
                                      const ScreenEditorContext & context):
   ModelPanel(parent, model, generalSettings, firmware),
+  context(context),
   screen(model.customScreens.customScreenData[index])
 {
   QHBoxLayout * layout = new QHBoxLayout(this);
@@ -204,16 +216,40 @@ void CustomScreenPanel::update()
 
 void CustomScreenPanel::updateZones(const LayoutDefinition & layout)
 {
-  constexpr int units = LayoutDefinition::ZONE_UNITS;
-  QVector<QRect> rects = layout.zones;
+  const Board::Type board = firmware->getBoard();
+  ScreenPicture picture = emptyPicture(context);
+  ScreenGeometry & geometry = picture.geometry;
+  geometry = ScreenGeometry::mainView(board, layout, screen.layoutPersistentData, *model, generalSettings);
 
-  const ZoneOptionValueTyped & mirror = screen.layoutPersistentData.options[LAYOUT_OPTION_MIRRORED];
-  if (!layout.options.isEmpty() && mirror.type == ZOV_Bool && mirror.value.boolValue) {
-    for (QRect & rect : rects)
-      rect.moveLeft(units - rect.x() - rect.width());
+  const QString name = QString(model->flightModeData[0].name).trimmed();
+  picture.flightMode = name.isEmpty() ? tr("(flight mode)") : name;
+
+  if (geometry.topBar) {
+    const QVector<QRect> rects = ScreenGeometry::topBarZones(board, *model);
+    for (int i = 0; i < rects.size(); i++)
+      picture.topBarWidgets << qMakePair(rects.at(i), context.title(model->topBarData.zones[i].widgetName));
   }
 
-  editor->setZones(screen.layoutPersistentData.zones, rects, QSize(units, units));
+  // each panel is a switch and a color, they share the width
+  const int first = LAYOUT_OPTION_LAST_DEFAULT + 1;
+  const int panels = std::max(0, (int)layout.options.size() - first) / 2;
+  for (int i = 0; i < panels; i++) {
+    const int width = geometry.widgets.width() / panels;
+    const ZoneOptionValueTyped * options = &screen.layoutPersistentData.options[first + 2 * i];
+    if (options[0].value.boolValue) {
+      const QRect rect(geometry.widgets.x() + i * width, geometry.widgets.y(), width, geometry.widgets.height());
+      picture.panels << qMakePair(rect, context.color(options[1].value.colorValue));
+    }
+  }
+
+  editor->setZones(screen.layoutPersistentData.zones, geometry.zones, picture);
+}
+
+void CustomScreenPanel::showEvent(QShowEvent * event)
+{
+  ModelPanel::showEvent(event);
+  // the top bar, trims and pots are edited elsewhere
+  updateZones(ScreenDefinitions::layout(screen.layoutId));
 }
 
 void CustomScreenPanel::onLayoutChosen()
@@ -241,7 +277,7 @@ void CustomScreenPanel::onOptionChanged(int index, const ZoneOptionValueTyped & 
 
   if (value.type == ZOV_Color)
     update();  // a new color has to be added to the list
-  else if (index == LAYOUT_OPTION_MIRRORED)
+  else
     updateZones(ScreenDefinitions::layout(screen.layoutId));
   emit modified();
 }
@@ -264,7 +300,9 @@ ColorCustomScreensPanel::ColorCustomScreensPanel(QWidget * parent, ModelData & m
   context.sdPath = g.profile[g.id()].sdPath().trimmed();
   context.widgets = ScreenDefinitions::builtInWidgets(firmware);
   WidgetScripts::add(context.sdPath, context.widgets);
-  context.themeColors = RadioTheme::selected(RadioTheme::list(context.sdPath), generalSettings.selectedTheme).colors;
+  const RadioTheme theme = RadioTheme::selected(RadioTheme::list(context.sdPath), generalSettings.selectedTheme);
+  context.themeColors = theme.colors;
+  context.background = QPixmap(theme.background(context.sdPath, ScreenGeometry::topBarOnly(firmware->getBoard()).lcd));
   context.timers = firmware->getCapability(Timers);
 
   QVBoxLayout * layout = new QVBoxLayout(this);

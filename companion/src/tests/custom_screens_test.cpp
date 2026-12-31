@@ -28,7 +28,9 @@
 
 #include "firmwares/eeprominterface.h"
 #include "firmwares/edgetx/edgetxinterface.h"
+#include "firmwares/generalsettings.h"
 #include "firmwares/screendefinitions.h"
+#include "firmwares/screengeometry.h"
 
 namespace {
 
@@ -384,4 +386,93 @@ TEST_F(CustomScreensTest, TopBarWidthsFitTheRadio)
   ModelData out = reload(model);
   EXPECT_EQ(out.topbarWidgetWidth[0], 3);
   EXPECT_EQ(out.topBarData.zones[1].widgetName, "Timer");
+}
+
+// The expected numbers are those of ViewMainDecoration::getWidgetsZone() on the radio
+TEST_F(CustomScreensTest, OptionsMoveTheWidgets)
+{
+  addScreens({"Layout2x1"});
+  LayoutPersistentData & data = model.customScreens.customScreenData[0].layoutPersistentData;
+  const auto show = [&](bool topBar, bool flightMode, bool sliders, bool trims, bool mirrored = false) {
+    const bool values[] = {topBar, flightMode, sliders, trims, mirrored};
+    for (int i = 0; i < 5; i++)
+      data.options[i].value.boolValue = values[i];
+  };
+  const auto count = [](const ScreenGeometry & g, ScreenGeometry::ItemType type) {
+    return std::count_if(g.items.begin(), g.items.end(), [=](const ScreenGeometry::Item & item) { return item.type == type; });
+  };
+  GeneralSettings settings;
+  settings.init();
+  const auto geometry = [&]() {
+    return ScreenGeometry::mainView(getCurrentBoard(), ScreenDefinitions::layout("Layout2x1"), data, model, settings);
+  };
+
+  // 480 x 272, with a multi-position switch and sliders
+  show(true, true, true, true);
+  ScreenGeometry g = geometry();
+  EXPECT_EQ(g.widgets, QRect(42, 53, 396, 173));
+  EXPECT_EQ(count(g, ScreenGeometry::Trim), 4);
+  EXPECT_EQ(count(g, ScreenGeometry::Slider), 4);
+  EXPECT_EQ(count(g, ScreenGeometry::MultiPos), 1);
+  EXPECT_EQ(count(g, ScreenGeometry::FlightMode), 1);
+  for (const auto & item : g.items) {
+    EXPECT_TRUE(QRect(QPoint(0, 0), g.lcd).contains(item.rect));
+    EXPECT_FALSE(g.widgets.intersects(item.rect));
+  }
+
+  show(false, false, false, false);
+  g = geometry();
+  EXPECT_EQ(g.widgets, QRect(0, 0, 480, 272));
+  EXPECT_TRUE(g.items.isEmpty());
+  EXPECT_FALSE(g.logo);
+  EXPECT_EQ(g.zones, (QVector<QRect>{QRect(0, 0, 240, 272), QRect(240, 0, 240, 272)}));
+  show(false, false, false, false, true);
+  EXPECT_EQ(geometry().zones, (QVector<QRect>{QRect(240, 0, 240, 272), QRect(0, 0, 240, 272)}));
+
+  // a trim that no flight mode uses takes no space, the stick mode tells which one it is
+  show(false, false, false, true);
+  EXPECT_EQ(geometry().widgets, QRect(25, 8, 430, 239));
+  model.flightModeData[0].trimMode[1] = -1;
+  settings.stickMode = 0;
+  EXPECT_EQ(geometry().widgets, QRect(8, 8, 447, 239));
+  settings.stickMode = 1;
+  EXPECT_EQ(geometry().widgets, QRect(25, 8, 447, 239));
+  model.flightModeData[1].swtch = RawSwitch(SWITCH_TYPE_SWITCH, 1);
+  EXPECT_EQ(geometry().widgets, QRect(25, 8, 430, 239));
+
+  // the whole screen, whatever the options hold
+  g = ScreenGeometry::mainView(getCurrentBoard(), ScreenDefinitions::layout("Layout1x1AM"), data, model, settings);
+  EXPECT_EQ(g.widgets, QRect(0, 0, 480, 272));
+  EXPECT_TRUE(g.logo);
+  EXPECT_FALSE(g.topBar);
+}
+
+TEST_F(CustomScreensTest, SpaceDependsOnTheControlsOfTheRadio)
+{
+  const auto check = [&](const char * flavour, const QRect & expected) {
+    Firmware::setCurrentVariant(Firmware::getFirmwareForFlavour(flavour));
+    GeneralSettings settings;
+    settings.init();
+    addScreens({"Layout1x1"});
+    const LayoutPersistentData & data = model.customScreens.customScreenData[0].layoutPersistentData;
+    const ScreenGeometry g = ScreenGeometry::mainView(getCurrentBoard(), ScreenDefinitions::layout("Layout1x1"), data, model, settings);
+    EXPECT_EQ(g.widgets, expected) << flavour;
+    for (const auto & item : g.items)
+      EXPECT_FALSE(g.widgets.intersects(item.rect)) << flavour << " item " << item.type;
+  };
+  check("tx15", QRect(25, 53, 430, 225));      // two pots
+  check("nv14", QRect(25, 53, 270, 385));      // portrait
+  check("tx16smk3", QRect(57, 73, 686, 350));  // two sliders and a wide screen
+}
+
+TEST_F(CustomScreensTest, TopBarZonesFollowTheirWidths)
+{
+  std::fill_n(model.topbarWidgetWidth, MAX_TOPBAR_ZONES, 1);
+  model.topbarWidgetWidth[1] = 2;
+  model.topbarWidgetWidth[5] = 0;
+  const QVector<QRect> rects = ScreenGeometry::topBarZones(getCurrentBoard(), model);
+  ASSERT_EQ(rects.size(), 5);
+  EXPECT_EQ(rects[0], QRect(48, 3, 70, 39));
+  EXPECT_EQ(rects[1], QRect(120, 3, 142, 39));
+  EXPECT_EQ(rects[4], QRect(408, 3, 70, 39));
 }

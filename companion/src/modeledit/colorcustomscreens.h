@@ -43,6 +43,7 @@ class UserInterfacePanel : public ModelPanel
     void update() override;
 
   private:
+    const ScreenEditorContext & context;
     ScreenWidgetsEditor * editor;
     QComboBox * width;
 
@@ -62,7 +63,11 @@ class CustomScreenPanel : public ModelPanel
 
     void update() override;
 
+  protected:
+    void showEvent(QShowEvent * event) override;
+
   private:
+    const ScreenEditorContext & context;
     RadioLayout::CustomScreenData & screen;
     QComboBox * layoutCombo;
     ScreenOptionsEditor * options;

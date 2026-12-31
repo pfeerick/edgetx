@@ -31,6 +31,7 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
@@ -72,6 +73,19 @@ WidgetDefinition ScreenEditorContext::widget(const std::string & name) const
       return def;
   }
   return WidgetDefinition();
+}
+
+QString ScreenEditorContext::title(const std::string & name) const
+{
+  const WidgetDefinition def = widget(name);
+  return def.isValid() ? def.title : QString::fromStdString(name);
+}
+
+QRgb ScreenEditorContext::color(unsigned int value) const
+{
+  if (value & RGB_COLOR)
+    return value & 0xFFFFFF;
+  return ScreenDefinitions::isFixedColor(value) ? ScreenDefinitions::fixedColor(value) : themeColors.value(value);
 }
 
 /*
@@ -296,10 +310,10 @@ ScreenZonesView::ScreenZonesView(QWidget * parent, const QSize & size) :
   connect(group, &QButtonGroup::idClicked, this, &ScreenZonesView::currentChanged);
 }
 
-void ScreenZonesView::setZones(const QVector<QRect> & rects, const QSize & extent)
+void ScreenZonesView::setZones(const QVector<QRect> & rects, const ScreenPicture & picture)
 {
   this->rects = rects;
-  this->extent = extent;
+  this->picture = picture;
 
   while (buttons.size() > rects.size()) {
     QPushButton * button = buttons.takeLast();
@@ -313,9 +327,6 @@ void ScreenZonesView::setZones(const QVector<QRect> & rects, const QSize & exten
     button->setAutoDefault(false);
     // or a long name would get the button more space than its zone has
     button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    button->setStyleSheet("QPushButton { border: 1px solid palette(mid); background: palette(base); color: palette(text); }"
-                          "QPushButton:checked { border: 2px solid palette(highlight); font-weight: bold; }"
-                          "QPushButton:focus { background: palette(alternate-base); }");
     group->addButton(button, buttons.size());
     buttons << button;
     button->show();
@@ -325,6 +336,24 @@ void ScreenZonesView::setZones(const QVector<QRect> & rects, const QSize & exten
     setCurrent(0);
 
   placeButtons();
+  update();
+}
+
+void ScreenZonesView::styleButton(QPushButton * button, bool used)
+{
+  const auto css = [&](int index, int alpha) {
+    const QColor c = picture.color(index);
+    return QString("rgba(%1, %2, %3, %4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(alpha);
+  };
+  // on the bar as the radio writes there, on a view so that it can be read on any background
+  const bool bar = picture.topBarOnly;
+  const int text = bar ? ScreenPicture::COLOR_PRIMARY2 : ScreenPicture::COLOR_PRIMARY1;
+  const int fill = bar ? ScreenPicture::COLOR_SECONDARY1 : ScreenPicture::COLOR_SECONDARY3;
+  const int chosen = bar ? ScreenPicture::COLOR_PRIMARY2 : ScreenPicture::COLOR_FOCUS;
+  button->setStyleSheet(QString("QPushButton { border: 1px solid %1; background: %2; color: %3; }"
+                                "QPushButton:checked { border: 3px solid %4; font-weight: bold; }"
+                                "QPushButton:focus { background: %5; }")
+                        .arg(css(text, 110), css(fill, used ? 190 : 0), css(text, 255), css(chosen, 255), css(fill, used ? 230 : 60)));
 }
 
 void ScreenZonesView::setText(int index, const QString & text)
@@ -333,6 +362,7 @@ void ScreenZonesView::setText(int index, const QString & text)
   if (!button)
     return;
   button->setText(button->fontMetrics().elidedText(text, Qt::ElideRight, button->width() - 8).replace("&", "&&"));
+  styleButton(button, !text.isEmpty());
   button->setToolTip(text);
   button->setAccessibleName(tr("Zone %1: %2").arg(index + 1).arg(text));
 }
@@ -348,6 +378,17 @@ void ScreenZonesView::setCurrent(int index)
     button->setChecked(true);
 }
 
+void ScreenZonesView::paintEvent(QPaintEvent *)
+{
+  const QSize size = picture.size();
+  if (size.isEmpty())
+    return;
+  QPainter painter(this);
+  painter.scale(qreal(width()) / size.width(), qreal(height()) / size.height());
+  painter.setClipRect(QRect(QPoint(0, 0), size));
+  picture.paint(painter);
+}
+
 void ScreenZonesView::resizeEvent(QResizeEvent * event)
 {
   QWidget::resizeEvent(event);
@@ -356,6 +397,7 @@ void ScreenZonesView::resizeEvent(QResizeEvent * event)
 
 void ScreenZonesView::placeButtons()
 {
+  const QSize extent = picture.size();
   for (int i = 0; i < buttons.size(); i++) {
     const QRect & r = rects.at(i);
     // from the edges, so that no gaps are left by rounding
@@ -412,13 +454,13 @@ void ScreenWidgetsEditor::addZoneSetting(const QString & label, QWidget * editor
   form->insertRow(0, label, editor);
 }
 
-void ScreenWidgetsEditor::setZones(ZonePersistentData * zones, const QVector<QRect> & rects, const QSize & extent)
+void ScreenWidgetsEditor::setZones(ZonePersistentData * zones, const QVector<QRect> & rects, const ScreenPicture & picture)
 {
   this->zones = zones;
   count = rects.size();
-  view->setZones(rects, extent);
+  view->setZones(rects, picture);
   for (int i = 0; i < count; i++)
-    view->setText(i, title(zones[i].widgetName));
+    view->setText(i, context.title(zones[i].widgetName));
   updateZone();
 }
 
@@ -431,12 +473,6 @@ ZonePersistentData * ScreenWidgetsEditor::zone() const
 {
   const int index = current();
   return zones && index >= 0 && index < count ? &zones[index] : nullptr;
-}
-
-QString ScreenWidgetsEditor::title(const std::string & name) const
-{
-  const WidgetDefinition def = context.widget(name);
-  return def.isValid() ? def.title : QString::fromStdString(name);
 }
 
 void ScreenWidgetsEditor::updateZone()
@@ -493,7 +529,7 @@ void ScreenWidgetsEditor::onWidgetChosen()
   else
     data->clear();
 
-  view->setText(current(), title(data->widgetName));
+  view->setText(current(), context.title(data->widgetName));
   updateZone();
   emit modified();
 }

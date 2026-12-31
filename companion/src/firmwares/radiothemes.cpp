@@ -61,6 +61,21 @@ RadioTheme RadioTheme::builtIn()
   return { "EdgeTX Default", "EdgeTX Team", "Default EdgeTX Color Scheme", "", ScreenDefinitions::defaultThemeColors() };
 }
 
+QString RadioTheme::background(const QString & sdPath, const QSize & lcd) const
+{
+  QStringList files;
+  if (!folder.isEmpty())
+    files << QString("%1/background_%2x%3.png").arg(folder).arg(lcd.width()).arg(lcd.height()) << folder + "/background.png";
+  if (!sdPath.isEmpty())
+    files << sdPath + "/THEMES/EdgeTX/background.png";
+
+  for (const QString & file : files) {
+    if (QFile::exists(file))
+      return file;
+  }
+  return QString();
+}
+
 bool RadioTheme::read(const QString & file, RadioTheme & theme)
 {
   QFile f(file);
