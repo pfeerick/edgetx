@@ -25,12 +25,16 @@ set(${PROJECT_NAME}_NAMES
   output_data
   radiodata
   radiodataconversionstate
+  radiothemes
   rawsource
   rawswitch
+  screendefinitions
+  screengeometry
   sensordata
   sourcenumref
   telem_data
   timerdata
+  widgetscripts
   opentx/opentxinterface
   edgetx/edgetxinterface
   edgetx/yaml_calibdata

@@ -1027,7 +1027,13 @@ int ModelData::updateReference()
   s1.report("Custom Scripts");
   */
 
-  //  TODO Horus CustomScreenData and TopBarData will need checking for updates but Companion does not current handle ie just data blobs refer modeldata.h
+  for (int i = 0; i < MAX_CUSTOM_SCREENS; i++) {
+    for (int j = 0; j < MAX_LAYOUT_ZONES; j++)
+      updateWidgetRef(customScreens.customScreenData[i].layoutPersistentData.zones[j]);
+  }
+
+  for (int i = 0; i < MAX_TOPBAR_ZONES; i++)
+    updateWidgetRef(topBarData.zones[i]);
 
   qDebug() << "References updated this iteration:" << updRefInfo.updcnt;
   //s1.report("Finish");
@@ -1046,13 +1052,15 @@ void ModelData::updateTypeIndexRef(R & curRef, const T type, const int idxAdj, c
   newRef.type = curRef.type;
   newRef.index = abs(curRef.index);
 
-  div_t idx = div(newRef.index, updRefInfo.occurences);
-  div_t newidx;
+  // Sensors have several sources each but only one switch
+  const int occurences = std::is_same<R, RawSource>::value ? updRefInfo.occurences : 1;
+  div_t idx = div(newRef.index - idxAdj, occurences);
+  int newidx;
 
   switch (updRefInfo.action)
   {
     case REF_UPD_ACT_CLEAR:
-      if (idx.quot != (updRefInfo.index1 + idxAdj))
+      if (idx.quot != updRefInfo.index1)
         return;
       if (defClear)
         newRef.clear();
@@ -1062,13 +1070,13 @@ void ModelData::updateTypeIndexRef(R & curRef, const T type, const int idxAdj, c
       }
       break;
     case REF_UPD_ACT_SHIFT:
-      if (idx.quot < (updRefInfo.index1 + idxAdj))
+      if (idx.quot < updRefInfo.index1)
         return;
 
-      newRef.index = ((idx.quot + updRefInfo.shift) * updRefInfo.occurences) + idx.rem;
-      newidx = div(newRef.index, updRefInfo.occurences);
+      newidx = idx.quot + updRefInfo.shift;
+      newRef.index = newidx * occurences + idx.rem + idxAdj;
 
-      if (newidx.quot < (updRefInfo.index1 + idxAdj) || newidx.quot > (updRefInfo.maxindex + idxAdj)) {
+      if (newidx < updRefInfo.index1 || newidx > updRefInfo.maxindex) {
         if (defClear)
           newRef.clear();
         else {
@@ -1078,10 +1086,10 @@ void ModelData::updateTypeIndexRef(R & curRef, const T type, const int idxAdj, c
       }
       break;
     case REF_UPD_ACT_SWAP:
-      if (idx.quot == updRefInfo.index1 + idxAdj)
-        newRef.index = ((updRefInfo.index2 + idxAdj) * updRefInfo.occurences) + idx.rem;
-      else if (idx.quot == updRefInfo.index2 + idxAdj)
-        newRef.index = ((updRefInfo.index1 + idxAdj) * updRefInfo.occurences) + idx.rem;
+      if (idx.quot == updRefInfo.index1)
+        newRef.index = updRefInfo.index2 * occurences + idx.rem + idxAdj;
+      else if (idx.quot == updRefInfo.index2)
+        newRef.index = updRefInfo.index1 * occurences + idx.rem + idxAdj;
       break;
     default:
       qDebug() << "Error - unhandled action:" << updRefInfo.action;
@@ -2367,6 +2375,27 @@ void ModelData::updateSourceNumRef(int & value)
     SourceNumRef srcnum = SourceNumRef(value);
     if (srcnum.isSource())
       updateSourceIntRef(value);
+  }
+}
+
+void ModelData::updateWidgetRef(ZonePersistentData & zone)
+{
+  if (zone.isEmpty())
+    return;
+
+  for (int i = 0; i < MAX_WIDGET_OPTIONS; i++) {
+    ZoneOptionValueTyped & opt = zone.widgetData.options[i];
+    if (opt.type == ZOV_Source)
+      updateSourceRef(opt.value.sourceValue);
+  }
+
+  // The file does not say which options of Lua widgets are timers
+  if (updRefInfo.type == REF_UPD_TYPE_TIMER && zone.widgetName == "Timer" &&
+      zone.widgetData.options[0].type == ZOV_Unsigned) {
+    unsigned int & timer = zone.widgetData.options[0].value.unsignedValue;
+    RawSource src(SOURCE_TYPE_TIMER, timer + 1);
+    updateSourceRef(src);
+    timer = src.isSet() ? src.index - 1 : 0;
   }
 }
 

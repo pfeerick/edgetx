@@ -33,6 +33,7 @@
 #include "firmwares/edgetx/edgetxinterface.h"
 #include "generalfavorites.h"
 #include "generalkeyshortcuts.h"
+#include "generalthemes.h"
 
 GeneralEdit::GeneralEdit(QWidget * parent, RadioData & radioData, Firmware * firmware) :
   QDialog(parent),
@@ -57,6 +58,8 @@ GeneralEdit::GeneralEdit(QWidget * parent, RadioData & radioData, Firmware * fir
   addTab(new TrainerPanel(this, generalSettings, firmware, editorItemModels), tr("Trainer"));
   auto hwpnl = new HardwarePanel(this, generalSettings, firmware, editorItemModels);
   addTab(hwpnl, tr("Hardware"));
+  if (Boards::getCapability(firmware->getBoard(), Board::HasColorLcd))
+    addTab(new GeneralThemesPanel(this, generalSettings, firmware), tr("Theme"));
   addTab(new GeneralOptionsPanel(this, generalSettings, firmware), tr("Enabled Features"));
   if (firmware->getCapability(QMFavourites))
     addTab(new GeneralFavsPanel(this, generalSettings, firmware), tr("Favourites"));

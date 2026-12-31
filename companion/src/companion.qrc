@@ -1073,4 +1073,8 @@
     <file alias="mask_layout4p2.png">images/layouts/mask_layout4+2.png</file>
     <file alias="mask_layout4p2b.png">images/layouts/mask_layout4+2b.png</file>
   </qresource>
+  <qresource prefix="/colorlcd/">
+    <file alias="mask_topbar_left.png">../../radio/src/bitmaps/800x480/mask_ui_bg_topbar_left.png</file>
+    <file alias="mask_icon_edgetx.png">../../radio/src/bitmaps/800x480/mask_icon_edgetx.png</file>
+  </qresource>
 </RCC>

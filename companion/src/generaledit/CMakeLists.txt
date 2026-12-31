@@ -7,6 +7,7 @@ set(${PROJECT_NAME}_NAMES
   generalkeyshortcuts
   generaloptions
   generalsetup
+  generalthemes
   hardware
   timezoneedit
   trainer
